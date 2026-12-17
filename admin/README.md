@@ -1,0 +1,32 @@
+# Chess Club admin
+
+Manages the accounts of Chess Club: list, create, allow to start a club, disable, delete, reset a password, log in as
+somebody. It runs on this computer only, at http://localhost:4720, and only greyhatt@gmail.com can sign in to it.
+
+## The first time
+
+1. `npm install`
+2. In the [Firebase console](https://console.firebase.google.com/project/chessclub-9d3a0/settings/serviceaccounts/adminsdk)
+   press *Generate new private key*, and save the file as `.chessclub\service-account.json` in your Windows user folder
+   (`C:\Users\<you>\.chessclub\service-account.json`).
+
+That file can do anything to the project, whatever the security rules say. Never share it, and never put it in this
+folder: XAMPP may serve everything under `htdocs`. If it leaks, delete the key in the Google Cloud console.
+
+## Every time
+
+    npm start
+
+If the administrator has no Chess Club account yet, the page asks for a password and creates it.
+
+`npm run local` works on the local emulators instead (`cd ../firebase && npm start` first). `npm test` uses emulators
+of its own.
+
+## Good to know
+
+- *Log in as* opens the live app, which shows a notice for as long as it lasts. Changes are real, in the user's name.
+- *Allow a club* is the `founders/{uid}` document: without it, an account that signs in online cannot create a club.
+- Deleting an owner keeps their club unless the box is ticked. Neither can be undone.
+- Each time the list is loaded it reads one document per club, member and allowed founder, out of the free 50,000 a
+  day.
+- Port 4720: next to the Easycust admin (4700) and clear of the emulators' 4710.

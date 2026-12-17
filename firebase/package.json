@@ -1,0 +1,7 @@
+{
+  "name": "chessclub-firebase",
+  "private": true,
+  "scripts": {
+    "start": "firebase emulators:start --project demo-chessclub --import=./emulator-data --export-on-exit=./emulator-data"
+  }
+}

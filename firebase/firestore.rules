@@ -1,0 +1,180 @@
+rules_version = '2';
+
+// There is no server in this app: these rules are the only thing between a
+// browser and the data. Tests: app/tests/rules (npm run test:rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function memberPath(org) { return /databases/$(database)/documents/orgs/$(org)/members/$(uid()); }
+    function isMember(org) { return signedIn() && exists(memberPath(org)); }
+    function role(org) { return get(memberPath(org)).data.role; }
+    function isOwner(org) { return isMember(org) && role(org) == 'owner'; }
+    function canEdit(org) { return isMember(org) && role(org) in ['owner', 'staff']; }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function filled(v, max) { return text(v, max) && v.size() > 0; }
+
+    // Visitors cannot start a club: only an account let in by hand, with a document
+    // founders/{its uid} made in the Firebase console. Local emulators (demo- projects) let everybody.
+    function mayFound() {
+      return request.auth.token.aud.matches('demo-.*')
+        || exists(/databases/$(database)/documents/founders/$(uid()));
+    }
+    match /founders/{userId} {
+      allow get: if signedIn() && uid() == userId;
+    }
+
+    // A person's own corner: which club they run.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && uid() == userId;
+    }
+
+    match /orgs/{org} {
+      allow get: if isMember(org);
+      allow create: if signedIn() && mayFound() && validOrg() && request.resource.data.ownerId == uid()
+        && getAfter(memberPath(org)).data.role == 'owner';
+      allow update: if isOwner(org) && validOrg()
+        && request.resource.data.ownerId == resource.data.ownerId;
+
+      function validOrg() {
+        let d = request.resource.data;
+        return filled(d.name, 120) && text(d.currency, 3) && text(d.details, 1000)
+          && d.dueDays is int && d.dueDays >= 0 && d.dueDays <= 365
+          && d.plans is list && d.plans.size() <= 20;
+      }
+
+      match /members/{member} {
+        allow read: if isMember(org);
+        allow create: if signedIn() && member == uid() && validMember() && (founding() || invited());
+        // Yourself: your name. The owner: anybody else's role, though never a second owner.
+        allow update: if validMember() && (
+          (signedIn() && member == uid() && changed().hasOnly(['name']))
+          || (isOwner(org) && member != uid() && changed().hasOnly(['role'])
+              && request.resource.data.role in ['staff', 'viewer']));
+        allow delete: if (isOwner(org) && member != uid())
+          || (isMember(org) && member == uid() && role(org) != 'owner');
+
+        function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        function validMember() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'email', 'role', 'inviteId']) && filled(d.name, 120) && text(d.email, 200);
+        }
+        function founding() {
+          return request.resource.data.role == 'owner'
+            && !exists(/databases/$(database)/documents/orgs/$(org))
+            && getAfter(/databases/$(database)/documents/orgs/$(org)).data.ownerId == uid();
+        }
+        // Joining uses an invitation up in the same write.
+        function invited() {
+          let path = /databases/$(database)/documents/orgs/$(org)/invites/$(request.resource.data.inviteId);
+          return get(path).data.usedBy == null
+            && getAfter(path).data.usedBy == uid()
+            && get(path).data.role == request.resource.data.role;
+        }
+      }
+
+      match /invites/{invite} {
+        function forMe() { return signedIn() && request.auth.token.email.lower() == resource.data.email; }
+        allow get: if forMe() || isOwner(org);
+        allow list: if isOwner(org);
+        allow create: if isOwner(org)
+          && request.resource.data.keys().hasOnly(['email', 'role', 'orgName', 'usedBy', 'createdAt'])
+          && filled(request.resource.data.email, 200)
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.role in ['staff', 'viewer']
+          && request.resource.data.usedBy == null
+          && request.resource.data.createdAt == request.time;
+        allow update: if forMe() && resource.data.usedBy == null
+          && request.time < resource.data.createdAt + duration.value(14, 'd')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+          && request.resource.data.usedBy == uid();
+        allow delete: if isOwner(org);
+      }
+
+      // The records every device keeps a copy of (app/src/lib/store.ts). Each write
+      // must stamp updatedAt, or the other devices would never hear of it; and a
+      // record is deleted by leaving an empty tombstone, for the same reason.
+      match /{name}/{id} {
+        function plain() { return name in ['players', 'items', 'events', 'games', 'tournaments']; }
+        // The books: written once, then only cancelled. Nobody edits or deletes them, not even the owner.
+        function books() { return name in ['charges', 'money']; }
+
+        allow read: if (plain() || books()) && isMember(org);
+        allow create: if canEdit(org) && stamped() && (
+          (plain() && (tombstone() || validRecord()))
+          || (books() && validBooks() && request.resource.data.byId == uid() && request.resource.data.void == false));
+        allow update: if canEdit(org) && stamped() && (
+          (plain() && (tombstone() || validRecord()))
+          || (books() && resource.data.void == false && (cancelling() || payingBack())));
+
+        function stamped() { return request.resource.data.updatedAt == request.time; }
+        function tombstone() {
+          return request.resource.data.keys().hasOnly(['deleted', 'updatedAt']) && request.resource.data.deleted == true;
+        }
+        function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        function cancelling() {
+          return changed().hasOnly(['void', 'voidReason', 'voidBy', 'voidById', 'updatedAt'])
+            && request.resource.data.void == true && request.resource.data.voidById == uid()
+            && filled(request.resource.data.voidReason, 300) && text(request.resource.data.voidBy, 120);
+        }
+        function payingBack() {
+          return name == 'money' && changed().hasOnly(['refundedOn', 'updatedAt'])
+            && resource.data.paidBy is string
+            && (request.resource.data.refundedOn == null || day(request.resource.data.refundedOn));
+        }
+        function day(v) { return v is string && v.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+        function amount(v) { return v is int && v > 0 && v <= 100000000; }
+        function idOrNull(v) { return v == null || filled(v, 60); }
+
+        function validBooks() {
+          let d = request.resource.data;
+          return d.size() <= 25 && !('deleted' in d) && !('voidReason' in d)
+            && amount(d.cents) && day(d.date) && filled(d.byName, 120) && text(d.text, 500) && (
+            (name == 'charges' && filled(d.playerId, 60) && filled(d.text, 500) && day(d.due))
+            || (name == 'money' && d.kind in ['in', 'out', 'move'] && d.purse in ['cash', 'bank']
+              && filled(d.category, 60) && text(d.party, 200) && text(d.ref, 100) && idOrNull(d.playerId)
+              // Only an expense can come out of a member's own pocket.
+              && (d.paidBy == null || (d.kind == 'out' && filled(d.paidBy, 60)))
+              && (d.refundedOn == null || (d.paidBy != null && day(d.refundedOn)))));
+        }
+        function validRecord() {
+          let d = request.resource.data;
+          return !('deleted' in d) && d.size() <= 25 && (
+            (name == 'players' && filled(d.name, 200) && text(d.email, 200) && text(d.phone, 60)
+              && text(d.guardian, 300) && text(d.notes, 5000) && day(d.joined) && d.active is bool
+              && d.listed is bool && d.startRating is int && d.startRating >= 0 && d.startRating <= 4000
+              && (d.birthYear == null || d.birthYear is int) && idOrNull(d.planId) && (!('guest' in d) || d.guest is bool))
+            || (name == 'items' && filled(d.name, 200) && d.qty is int && d.qty >= 0 && d.qty <= 100000
+              && text(d.kind, 40) && text(d.condition, 40) && text(d.place, 200) && text(d.notes, 5000)
+              && idOrNull(d.lentTo) && idOrNull(d.entryId))
+            || (name == 'events' && filled(d.title, 300) && day(d.date) && text(d.time, 5) && text(d.kind, 40)
+              && text(d.place, 300) && text(d.notes, 5000) && d.open is bool && d.fee is int && d.fee >= 0)
+            || (name == 'games' && filled(d.whiteId, 60) && filled(d.blackId, 60) && d.whiteId != d.blackId
+              && d.result in ['1-0', '0-1', '1/2', '0-0'] && day(d.date) && d.rated is bool && idOrNull(d.eventId)
+              // Only a forfeit can leave both without a point, and a tournament game says which round it was.
+              && (!('forfeit' in d) || d.forfeit is bool) && (d.result != '0-0' || d.get('forfeit', false) == true)
+              && (!('round' in d) || (d.round is int && d.round >= 1 && d.round <= 60 && d.eventId != null)))
+            || (name == 'tournaments' && d.system in ['swiss', 'robin', 'double'] && d.rounds is int && d.rounds >= 1 && d.rounds <= 60
+              && d.rated is bool && d.players is list && d.players.size() <= 200 && d.pairings is list && d.pairings.size() <= d.rounds));
+        }
+      }
+    }
+
+    // The club's public page, and nothing else about the club. The owner turns it on and off;
+    // the app of anybody who can edit keeps its events and ranking up to date.
+    match /publicClubs/{org} {
+      allow get: if isMember(org) || resource.data.enabled == true;
+      allow create: if isOwner(org) && validPage();
+      allow update: if validPage() && (isOwner(org)
+        || (canEdit(org) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency', 'events', 'ranking', 'tournaments'])));
+      function validPage() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'enabled', 'intro', 'events', 'ranking', 'currency', 'tournaments'])
+          && (!('tournaments' in d) || (d.tournaments is list && d.tournaments.size() <= 5))
+          && filled(d.name, 120) && d.enabled is bool && text(d.intro, 2000) && text(d.currency, 3)
+          && d.events is list && d.events.size() <= 50 && d.ranking is list && d.ranking.size() <= 300;
+      }
+    }
+  }
+}

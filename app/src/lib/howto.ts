@@ -1,0 +1,200 @@
+/* The guide at /howto. Keep it true: ../../.claude/skills/update-how-to/SKILL.md says how.
+
+   [[Save club]] is a label of the app, by its key in el.ts. It is printed as the
+   reader sees it on the button, so renaming a button renames it here too.
+   A step's number is the number drawn on the picture (scripts/howto-shots.mjs). */
+export interface Both { el: string; en: string }
+export interface Topic {
+  id: string;
+  /** The folders of src/app this topic explains. Every page has to be in one: see tests/unit/howto.test.ts. */
+  pages: string[];
+  /** Where "Open this page" leads. */
+  open?: string;
+  title: Both;
+  intro: Both;
+  steps: Both[];
+}
+
+export const TOPICS: Topic[] = [
+  {
+    id: 'start', pages: ['settings'], open: '/settings',
+    title: { el: 'Πρώτα βήματα', en: 'First steps' },
+    intro: { el: 'Συμπληρώστε τα στοιχεία του συλλόγου και τις συνδρομές. Μόνο ο ιδιοκτήτης αλλάζει αυτές τις ρυθμίσεις.', en: 'Fill in the club’s details and its fees. Only the owner can change these settings.' },
+    steps: [
+      { el: 'Ανοίξτε τις [[Settings]] από το μενού.', en: 'Open [[Settings]] from the menu.' },
+      { el: 'Στο [[Days to pay a fee]] ορίστε πόσες ημέρες έχει ένα μέλος για να πληρώσει. Μετά η χρέωση φαίνεται ληξιπρόθεσμη.', en: 'Under [[Days to pay a fee]], set how long a member has to pay. After that the charge shows as overdue.' },
+      { el: 'Γράψτε διεύθυνση, τηλέφωνο ή ΑΦΜ, όπως θέλετε να τυπώνονται στις αποδείξεις.', en: 'Type the address, phone or tax number as they should be printed on receipts.' },
+      { el: 'Πατήστε [[Save club]]. Κάθε ενότητα πιο κάτω έχει το δικό της κουμπί αποθήκευσης.', en: 'Press [[Save club]]. Each section further down has a save button of its own.' },
+      { el: 'Για κάθε είδος συνδρομής πατήστε [[Add a fee]] και γράψτε όνομα, ποσό και κάθε πότε πληρώνεται, π.χ. ενήλικες και παιδιά.', en: 'For each kind of fee, press [[Add a fee]] and give its name, amount and how often it is paid, such as adults and juniors.' },
+      { el: 'Πατήστε [[Save fees]]. Όσα έχουν ήδη χρεωθεί δεν αλλάζουν.', en: 'Press [[Save fees]]. What has been charged already does not change.' },
+    ],
+  },
+  {
+    id: 'overview', pages: ['(overview)'], open: '/',
+    title: { el: 'Η επισκόπηση', en: 'The overview' },
+    intro: { el: 'Η πρώτη σελίδα: πόσα έχει ο σύλλογος, ποιοι χρωστούν και τι έρχεται.', en: 'The first page: what the club has, who owes and what is coming up.' },
+    steps: [
+      { el: 'Πόσα έχει ο σύλλογος, στο ταμείο και στην τράπεζα, και πόσα χρωστούν τα μέλη.', en: 'What the club has, in cash and in the bank, and what members owe.' },
+      { el: '[[Who owes fees]], με όσους έχουν ληξιπρόθεσμα πρώτους. Πατήστε ένα όνομα για την καρτέλα του μέλους.', en: '[[Who owes fees]], those overdue first. Press a name to open the member.' },
+      { el: 'Οι επόμενες εκδηλώσεις.', en: 'The next events.' },
+      { el: 'Με την [[Payment]] καταχωρίζετε γρήγορα μια πληρωμή μέλους.', en: '[[Payment]] records a member’s payment quickly.' },
+      { el: 'Με το [[Expense]] καταχωρίζετε ένα έξοδο.', en: '[[Expense]] records something the club paid for.' },
+      { el: 'Με το [[Result]] γράφετε το αποτέλεσμα μιας παρτίδας.', en: '[[Result]] records the result of a game.' },
+    ],
+  },
+  {
+    id: 'members', pages: ['members'], open: '/members',
+    title: { el: 'Μέλη', en: 'Members' },
+    intro: { el: 'Τα μέλη δεν συνδέονται στην εφαρμογή. Τα καταχωρίζετε εσείς.', en: 'Members never sign in. You keep their records.' },
+    steps: [
+      { el: 'Πατήστε [[New member]]. Γράψτε όνομα, έτος γέννησης και ποια συνδρομή πληρώνει. Για τα παιδιά γράψτε και έναν γονέα.', en: 'Press [[New member]]. Fill in the name, year of birth and which fee they pay. For a child, add a parent too.' },
+      { el: 'Τσεκάρετε το [[Show their name and rating on the public page]] μόνο αν το μέλος συμφωνεί. Για τα παιδιά ρωτήστε πρώτα τον γονέα.', en: 'Tick [[Show their name and rating on the public page]] only if the member agrees. For a child, ask a parent first.' },
+      { el: 'Για πολλά μέλη μαζί πατήστε [[Import]]: κατεβάστε το πρότυπο με το [[Download the template]], συμπληρώστε το στο Excel, αποθηκεύστε το ως CSV και επιλέξτε το. Πριν προστεθεί οτιδήποτε βλέπετε πόσα μέλη θα μπουν και ποιες γραμμές έχουν λάθος. Όσοι υπάρχουν ήδη με το ίδιο όνομα παραλείπονται.', en: 'For many members at once, press [[Import]]: get the file with [[Download the template]], fill it in in Excel, save it as CSV and choose it. Before anything is added you see how many members will come in and which lines have a mistake. Anybody already here under the same name is left out.' },
+      { el: 'Γράψτε όνομα, τηλέφωνο ή email για να βρείτε κάποιον.', en: 'Type a name, phone or email to find somebody.' },
+      { el: 'Περιορίστε τη λίστα ανά συνδρομή, ή δείτε όσους έφυγαν από τον σύλλογο.', en: 'Narrow the list by fee, or see those who left the club.' },
+      { el: 'Πατήστε ένα όνομα για την καρτέλα του μέλους.', en: 'Press a name to open the member.' },
+    ],
+  },
+  {
+    id: 'member', pages: ['member'],
+    title: { el: 'Η καρτέλα του μέλους', en: 'A member’s page' },
+    intro: { el: 'Χρεώσεις, πληρωμές, παρτίδες και στοιχεία ενός μέλους, μαζί.', en: 'A member’s charges, payments, games and details, in one place.' },
+    steps: [
+      { el: 'Πατήστε [[Payment]] όταν πληρώνει. Η πληρωμή καλύπτει πρώτα την παλαιότερη χρέωση. Αν δώσει περισσότερα, τα υπόλοιπα μετρούν για τις επόμενες.', en: 'Press [[Payment]] when they pay. A payment covers the oldest charge first. Anything more counts towards the next ones.' },
+      { el: 'Με τη [[Charge]] χρεώνετε κάτι μόνο σε αυτό το μέλος, π.χ. ένα βιβλίο.', en: '[[Charge]] asks this member alone for something, such as a book.' },
+      { el: 'Το [[Remind]] ανοίγει ένα email με όσα χρωστάει, έτοιμο για αποστολή από τη δική σας εφαρμογή.', en: '[[Remind]] opens an email listing what they owe, ready to send from your own email app.' },
+      { el: 'Μια χρέωση δεν διαγράφεται: την ακυρώνετε, με αιτιολογία. Το ίδιο ισχύει για τις πληρωμές.', en: 'A charge cannot be deleted: you cancel it, giving a reason. The same goes for payments.' },
+      { el: 'Με την [[Edit]] αλλάζετε τα στοιχεία, ή σημειώνετε ότι έφυγε από τον σύλλογο.', en: '[[Edit]] changes their details, or marks that they left the club.' },
+      { el: 'Για όποιον έφυγε, ο ιδιοκτήτης μπορεί να πατήσει [[Erase personal details]]: μένουν μόνο τα ποσά και οι παρτίδες. Δεν αναιρείται.', en: 'For somebody who left, the owner can press [[Erase personal details]]: only the sums and the games remain. It cannot be undone.' },
+    ],
+  },
+  {
+    id: 'fees', pages: ['fees'], open: '/fees',
+    title: { el: 'Συνδρομές', en: 'Fees' },
+    intro: { el: 'Κάθε μήνα (ή τρίμηνο ή χρόνο) χρεώνετε τη συνδρομή σε όλους μαζί, και βλέπετε ποιοι δεν πλήρωσαν.', en: 'Each month (or quarter, or year) you charge the fee to everyone at once, and see who has not paid.' },
+    steps: [
+      { el: 'Πατήστε το κουμπί της συνδρομής για να χρεωθούν όλα τα μέλη της για την τρέχουσα περίοδο. Κανείς δεν χρεώνεται δύο φορές για την ίδια περίοδο.', en: 'Press the button of a fee to charge all its members for the current period. Nobody is charged twice for the same period.' },
+      { el: 'Με το [[Charge members]] χρεώνετε κάτι έκτακτο σε όποια μέλη επιλέξετε, π.χ. μια εκδρομή.', en: '[[Charge members]] asks the members you choose for something extra, such as a trip.' },
+      { el: 'Πατήστε [[Payment]] δίπλα σε κάποιον όταν πληρώσει. Το ποσό που χρωστάει είναι ήδη συμπληρωμένο.', en: 'Press [[Payment]] next to somebody when they pay. What they owe is already filled in.' },
+      { el: 'Σε κόκκινο ό,τι πέρασε την προθεσμία πληρωμής.', en: 'Red is what is past the date it was due.' },
+      { el: 'Με την [[Export]] παίρνετε τη λίστα σε αρχείο για Excel.', en: '[[Export]] saves the list as a file for Excel.' },
+    ],
+  },
+  {
+    id: 'money', pages: ['money', 'receipt'], open: '/money',
+    title: { el: 'Ταμείο', en: 'The ledger' },
+    intro: { el: 'Κάθε ευρώ που μπαίνει ή βγαίνει, στο ταμείο ή στην τράπεζα.', en: 'Every euro that comes in or goes out, in cash or at the bank.' },
+    steps: [
+      { el: 'Με τα [[Income]] καταχωρίζετε ό,τι δεν είναι συνδρομή: δωρεά, χορηγία, επιχορήγηση.', en: '[[Income]] records what is not a fee: a donation, a sponsor, a grant.' },
+      { el: 'Με το [[Expense]] καταχωρίζετε ένα έξοδο. Αν το πλήρωσε ένα μέλος από την τσέπη του, επιλέξτε το στο [[Who paid]]: φαίνεται ότι του χρωστάτε μέχρι να του τα δώσετε.', en: '[[Expense]] records something the club paid for. If a member paid out of their own pocket, choose them under [[Who paid]]: it shows as owed to them until they are paid back.' },
+      { el: 'Με το [[Move money]] καταγράφετε κατάθεση από το ταμείο στην τράπεζα, ή ανάληψη.', en: '[[Move money]] records cash taken to the bank, or drawn from it.' },
+      { el: 'Βρείτε μια κίνηση με όνομα, κατάστημα ή αριθμό απόδειξης, ή περιορίστε τη λίστα ανά έτος και κατηγορία.', en: 'Find an entry by name, shop or receipt number, or narrow the list by year and category.' },
+      { el: 'Πόσα χρωστάτε σε μέλη που πλήρωσαν για τον σύλλογο.', en: 'What you owe to members who paid for the club.' },
+      { el: 'Πατήστε μια κατηγορία για να ανοίξετε την κίνηση: τυπώνετε [[Receipt]], ή την ακυρώνετε με αιτιολογία. Καμία κίνηση δεν διαγράφεται.', en: 'Press a category to open the entry: print a [[Receipt]], or cancel it with a reason. No entry is ever deleted.' },
+    ],
+  },
+  {
+    id: 'equipment', pages: ['equipment'], open: '/equipment',
+    title: { el: 'Εξοπλισμός', en: 'Equipment' },
+    intro: { el: 'Σκακιέρες, χρονόμετρα, βιβλία: τι έχετε, πού είναι και ποιος τα έχει δανειστεί.', en: 'Boards, clocks, books: what you have, where it is and who has borrowed it.' },
+    steps: [
+      { el: 'Πατήστε [[New equipment]]. Με το [[Record what it cost as an expense]] η αγορά μπαίνει και στο ταμείο, με μια κίνηση.', en: 'Press [[New equipment]]. With [[Record what it cost as an expense]], the purchase goes into the ledger as well, in one step.' },
+      { el: 'Όταν δανείζετε κάτι, επιλέξτε το μέλος στο [[Lent to]] μέσα στο αντικείμενο. Εδώ φαίνεται σε ποιον είναι και από πότε.', en: 'When you lend something, choose the member under [[Lent to]] in the item. Here you see who has it and since when.' },
+      { el: 'Δείτε μόνο όσα είναι δανεισμένα ή φθαρμένα.', en: 'See only what is lent out, or worn or broken.' },
+      { el: 'Με την [[Export]] παίρνετε την απογραφή σε αρχείο για Excel.', en: '[[Export]] saves the inventory as a file for Excel.' },
+    ],
+  },
+  {
+    id: 'events', pages: ['events', 'event'], open: '/events',
+    title: { el: 'Εκδηλώσεις', en: 'Events' },
+    intro: { el: 'Βραδιές, μαθήματα, τουρνουά και αγώνες, με τις παρτίδες τους.', en: 'Club nights, lessons, tournaments and matches, with their games.' },
+    steps: [
+      { el: 'Στις [[Events]] πατήστε [[New event]]. Με το [[Show it on the public page]] τη βλέπουν και όσοι δεν συνδέονται.', en: 'In [[Events]], press [[New event]]. With [[Show it on the public page]], people who do not sign in see it too.' },
+      { el: 'Με την [[Edit]] αλλάζετε ημερομηνία, ώρα, τόπο ή τέλος συμμετοχής.', en: '[[Edit]] changes the date, time, place or entry fee.' },
+      { el: 'Με το [[Charge entry fee]] χρεώνετε τη συμμετοχή σε όσους παίζουν.', en: '[[Charge entry fee]] asks those who play for the entry fee.' },
+      { el: 'Με τα [[Pairings]] τρέχετε την εκδήλωση ως τουρνουά: δείτε το επόμενο θέμα.', en: '[[Pairings]] runs the event as a tournament: see the next topic.' },
+      { el: 'Χωρίς τουρνουά, γράφετε κάθε παρτίδα με το [[Result]], και η κατάταξη της εκδήλωσης βγαίνει μόνη της.', en: 'Without a tournament, record each game with [[Result]], and the table of the event fills in by itself.' },
+    ],
+  },
+  {
+    id: 'tournament', pages: [],
+    title: { el: 'Τουρνουά και ζευγάρια', en: 'Tournaments and pairings' },
+    intro: { el: 'Ελβετικό σύστημα ή πουλ, με ζευγάρια κατά τους κανόνες της FIDE.', en: 'Swiss or round robin, with pairings by the FIDE rules.' },
+    steps: [
+      { el: 'Στην εκδήλωση πατήστε [[Pairings]]. Επιλέξτε σύστημα, γύρους και παίκτες. Παίκτες εκτός συλλόγου μπαίνουν ως καλεσμένοι.', en: 'In the event, press [[Pairings]]. Choose the system, the rounds and the players. Players from outside the club join as guests.' },
+      { el: 'Κάθε γύρος έχει τα ζευγάρια του. Το πουλ φτιάχνει όλους τους γύρους μαζί, με κλήρο.', en: 'Each round has its own pairings. A round robin makes all its rounds at once, drawn by lot.' },
+      { el: 'Διαλέξτε το αποτέλεσμα σε κάθε σκακιέρα. Το + – − είναι νίκη χωρίς αγώνα: δεν μετράει στη βαθμολογία.', en: 'Choose the result on each board. + – − is a win without playing: it does not count for the rating.' },
+      { el: 'Στο ελβετικό, όταν μπουν όλα τα αποτελέσματα, πατήστε το κουμπί για τον επόμενο γύρο. Σημειώστε όσους λείπουν. Πριν μπει αποτέλεσμα, μπορείτε να κάνετε [[Change]] τα ζευγάρια ή να πάρετε πίσω τον γύρο.', en: 'In a Swiss, once every result is in, press the button for the next round. Mark anybody who is away. Before the first result you can [[Change]] the pairings, or take the round back.' },
+      { el: 'Η κατάταξη, με Buchholz και Sonneborn-Berger για τις ισοβαθμίες.', en: 'The standings, with Buchholz and Sonneborn-Berger to break ties.' },
+      { el: 'Το εικονίδιο [[Withdraw]] σταματά να ζευγαρώνεται ένας παίκτης. Όσα έπαιξε μένουν.', en: 'The [[Withdraw]] icon stops a player being paired. What they played stays.' },
+      { el: 'Με την [[Print]] τυπώνετε τα ζευγάρια για τον πίνακα ανακοινώσεων.', en: '[[Print]] prints the pairings for the notice board.' },
+    ],
+  },
+  {
+    id: 'games', pages: ['games'], open: '/games',
+    title: { el: 'Παρτίδες και βαθμολογία', en: 'Games and ratings' },
+    intro: { el: 'Η βαθμολογία Elo του συλλόγου βγαίνει από όλες τις παρτίδες, με τη σειρά που παίχτηκαν.', en: 'The club’s Elo rating comes from every game, in the order they were played.' },
+    steps: [
+      { el: 'Πατήστε [[New result]] για μια παρτίδα εκτός τουρνουά. Αφαιρέστε το [[Counts for the rating]] για φιλικές ή πολύ γρήγορες παρτίδες.', en: 'Press [[New result]] for a game outside a tournament. Untick [[Counts for the rating]] for friendly or very fast games.' },
+      { el: 'Η [[Ranking]] των μελών, από τον πιο δυνατό.', en: 'The members’ [[Ranking]], strongest first.' },
+      { el: 'Δίπλα σε κάθε όνομα, πόσο ανέβηκε ή κατέβηκε η βαθμολογία του με αυτή την παρτίδα.', en: 'Next to each name, how much that game moved their rating.' },
+      { el: 'Με το μολύβι ([[Edit]]) διορθώνετε ένα αποτέλεσμα. Όλες οι βαθμολογίες μετά από αυτό υπολογίζονται ξανά.', en: 'The pencil ([[Edit]]) corrects a result. Every rating after it is worked out again.' },
+    ],
+  },
+  {
+    id: 'reports', pages: ['reports'], open: '/reports',
+    title: { el: 'Αναφορές', en: 'Reports' },
+    intro: { el: 'Έσοδα και έξοδα της χρονιάς, για τη γενική συνέλευση.', en: 'The year’s income and expenses, for the general meeting.' },
+    steps: [
+      { el: 'Επιλέξτε το έτος.', en: 'Choose the year.' },
+      { el: 'Έσοδα, έξοδα και τι περίσσεψε. Οι μεταφορές και τα αρχικά υπόλοιπα δεν μετρούν.', en: 'Income, expenses and what is left over. Transfers and opening balances do not count.' },
+      { el: 'Τα ίδια, μήνα με τον μήνα.', en: 'The same, month by month.' },
+      { el: 'Με την [[Print]] τυπώνετε την αναφορά.', en: '[[Print]] prints the report.' },
+      { el: 'Με την [[Export]] παίρνετε κάθε κίνηση της χρονιάς σε αρχείο για Excel, για τον λογιστή.', en: '[[Export]] saves every entry of the year as a file for Excel, for the accountant.' },
+    ],
+  },
+  {
+    id: 'public', pages: ['club'], open: '/settings',
+    title: { el: 'Η δημόσια σελίδα', en: 'The public page' },
+    intro: { el: 'Μια σελίδα για μέλη και επισκέπτες, χωρίς σύνδεση: εκδηλώσεις, κατάταξη και τουρνουά. Ποτέ πληρωμές ή στοιχεία επικοινωνίας.', en: 'A page for members and visitors, with no signing in: events, ranking and tournaments. Never payments or contact details.' },
+    steps: [
+      { el: 'Στις ρυθμίσεις, τσεκάρετε το [[Anyone with the link can open it]].', en: 'In settings, tick [[Anyone with the link can open it]].' },
+      { el: 'Γράψτε πότε συναντιέστε και πώς γράφεται κάποιος στον σύλλογο.', en: 'Write when you meet and how to join the club.' },
+      { el: 'Πατήστε [[Save public page]].', en: 'Press [[Save public page]].' },
+      { el: 'Μοιραστείτε αυτόν τον σύνδεσμο. Η σελίδα ενημερώνεται όσο κάποιος από την ομάδα έχει ανοιχτή την εφαρμογή. Φαίνονται μόνο τα ονόματα όσων συμφώνησαν.', en: 'Share this link. The page is kept up to date while somebody of the team has the app open. Only the names of those who agreed are shown.' },
+    ],
+  },
+  {
+    id: 'team', pages: ['join'], open: '/settings',
+    title: { el: 'Η ομάδα', en: 'The team' },
+    intro: { el: 'Ο ταμίας, ο γραμματέας ή ο προπονητής μπαίνουν με δικό τους λογαριασμό.', en: 'The treasurer, the secretary or the coach sign in with accounts of their own.' },
+    steps: [
+      { el: 'Γράψτε το email του συνεργάτη.', en: 'Type the email of a colleague.' },
+      { el: 'Επιλέξτε αν θα μπορεί να αλλάζει, ή μόνο να βλέπει.', en: 'Choose whether they can make changes, or only look.' },
+      { el: 'Πατήστε [[Invite]] και στείλτε του τον σύνδεσμο. Συνδέεται με το ίδιο email και μπαίνει στον σύλλογο.', en: 'Press [[Invite]] and send them the link. They sign in with that email and join the club.' },
+    ],
+  },
+  {
+    id: 'backup', pages: [], open: '/settings',
+    title: { el: 'Αντίγραφο, γλώσσα, αποσύνδεση', en: 'Copy, language, signing out' },
+    intro: { el: 'Κρατήστε αντίγραφο των στοιχείων του συλλόγου, αλλάξτε γλώσσα, αποσυνδεθείτε.', en: 'Keep a copy of the club’s records, switch the language, sign out.' },
+    steps: [
+      { el: 'Πατήστε [[Download a copy]] πού και πού. Το δωρεάν πρόγραμμα δεν κρατά αντίγραφα ασφαλείας.', en: 'Press [[Download a copy]] now and then. The free plan keeps no backups.' },
+      { el: 'Σε κοινόχρηστο υπολογιστή πατήστε [[Sign out]] όταν τελειώσετε.', en: 'On a shared computer, press [[Sign out]] when you are done.' },
+      { el: 'Αλλάξτε γλώσσα, ελληνικά ή αγγλικά.', en: 'Switch the language, Greek or English.' },
+    ],
+  },
+  {
+    id: 'offline', pages: [],
+    title: { el: 'Χωρίς σύνδεση', en: 'Without a connection' },
+    intro: { el: 'Η εφαρμογή δουλεύει και χωρίς internet, π.χ. σε αίθουσα αγώνων χωρίς δίκτυο. Οι αλλαγές στέλνονται μόλις επιστρέψει η σύνδεση.', en: 'The app works without the internet too, such as in a playing hall with no network. Changes are sent once the connection is back.' },
+    steps: [
+      { el: 'Σε κάθε συσκευή που θα χρησιμοποιήσετε, ανοίξτε την εφαρμογή και συνδεθείτε μία φορά με internet. Η σύνδεση στον λογαριασμό θέλει πάντα internet.', en: 'On each device you will use, open the app and sign in once while online. Signing in always needs the internet.' },
+      { el: 'Χωρίς σύνδεση εμφανίζεται πάνω το [[Offline]]. Όλα ανοίγουν κανονικά: μέλη, συνδρομές, ταμείο, παρτίδες, ακόμη και τα ζευγάρια του τουρνουά.', en: 'Without a connection, [[Offline]] shows at the top. Everything still opens: members, fees, ledger, games, even the tournament pairings.' },
+      { el: 'Ό,τι αλλάζετε μένει στη συσκευή και στέλνεται μόλις συνδεθείτε. Οι άλλοι το βλέπουν μόνο τότε, κι εσείς βλέπετε τις δικές τους αλλαγές μόνο τότε.', en: 'What you change stays on the device and is sent once you are back online. Only then do the others see it, and only then do you see their changes.' },
+      { el: 'Αν πατήσετε [[Sign out]] πριν σταλούν οι αλλαγές, η εφαρμογή ρωτά πρώτα: με την αποσύνδεση χάνονται από τη συσκευή.', en: 'If you press [[Sign out]] before the changes are sent, the app asks first: signing out removes them from the device.' },
+      { el: 'Η δημόσια σελίδα ενημερώνεται μόνο όσο κάποιος από την ομάδα έχει την εφαρμογή ανοιχτή με σύνδεση.', en: 'The public page is updated only while somebody of the team has the app open and online.' },
+      { el: 'Αν δύο άτομα αλλάξουν το ίδιο πράγμα ενώ ο ένας είναι χωρίς σύνδεση, μένει η αλλαγή που στάλθηκε τελευταία.', en: 'If two people change the same thing while one of them is offline, the change sent last is the one that stays.' },
+    ],
+  },
+];

@@ -1,0 +1,77 @@
+# Chess Club
+
+Runs a chess club: members and their fees, income and expenses, equipment, events, games and ratings.
+Built like easycust: Next.js exported as static files (`app/`), Firebase Auth, Firestore and Hosting
+(`../firebase/`). There is no server: `../firebase/firestore.rules` is what protects the data.
+
+Only the people who run the club sign in. Members never do: they get a public page at `/club?id=...`, which the
+owner turns on under Settings.
+
+## Run it here
+
+    cd ../firebase && npm start      # emulators, needs Java and the Firebase CLI
+    cd ../app && npm install         # the first time
+    npm run dev                      # http://localhost:3100
+    npm run seed                     # made-up club; makes demo@example.com / chessclub if there is no account
+
+Without `.env.local` the app uses the emulators (project `demo-chessclub`), where anybody can create an account.
+`npm run seed -- --remove` takes the demo records out again. Stop the emulators with Ctrl+C: that is when they save
+their data to `../firebase/emulator-data`.
+
+| Emulator  | Port                                  |
+|-----------|---------------------------------------|
+| Console   | 4200                                  |
+| Auth      | 9299                                  |
+| Firestore | 8280                                  |
+| Hosting   | 5200 (shows the last `npm run build`) |
+
+Easycust uses other ports, so both can run together.
+
+## Tests
+
+    npm test                         # money, fees, ratings
+    npm run test:rules               # security rules, on the running Firestore emulator
+
+## How the money works
+
+- Amounts are whole cents everywhere; `src/lib/money.ts` writes them out.
+- `charges` is what members were asked to pay, `money` is the ledger. A payment covers a member's oldest charge first
+  (`src/lib/finance.ts`), so parts and paying ahead need nothing special.
+- Nobody can edit or delete a charge or a ledger line, not even the owner: the rules only allow cancelling it, with a
+  reason. To correct a mistake, cancel it and enter it again.
+- An expense a member paid themselves leaves the cash box or the bank only once it is marked as paid back.
+
+Ratings are Elo, worked out from all games each time (`src/lib/rating.ts`), so a result can be corrected at any time.
+
+## How tournaments work
+
+- An event can be run as a tournament: Swiss, round robin or double round robin. The pairings are a `tournaments`
+  record under the event's id; each result is an ordinary game whose id follows from the round and the pair, so the
+  ratings and the games page see them like any other (`src/lib/tournament.ts`).
+- Swiss rounds are paired in the browser by BBP Pairings (FIDE Dutch system), in `public/engine`; its README says where
+  it came from and under which licences. Round robins use the FIDE Berger tables, with the order drawn by lot.
+- Forfeits (+ – −) give the points but do not count for the rating, and the two may be paired again.
+- Standings: Buchholz without the lowest, Buchholz, Sonneborn-Berger for a Swiss; Sonneborn-Berger, then wins, for a
+  round robin. A round not played counts as FIDE's dummy opponent.
+- Guests from outside the club are kept as members marked `guest`, not active, and never named on the public page.
+
+## The guide
+
+`/howto` explains every page in Greek and English, with numbered pictures. The text is in `src/lib/howto.ts`; the
+pictures are taken by `npm run howto` (all) or `npm run howto -- fees tournament` (some), on emulators of their own
+with demo data, so your local data is never touched. It needs Edge or Chrome, and Java. `npm test` fails when a page
+has no topic, a label in the text no longer exists, or a picture is missing. Every change users can notice updates
+it: see `../.claude/skills/update-how-to/SKILL.md`.
+
+## Languages
+
+Greek is the default, English is at the top right. Texts are written in English as `t('Save club')` and translated in
+`src/lib/el.ts`. A text missing there does not compile.
+
+## Put it online
+
+1. In the Firebase console create a project, a web app and a Firestore database. Turn on Email/Password sign-in.
+2. Copy `.env.example` to `.env.production.local` and fill it in. Put the project id in `../firebase/.firebaserc`.
+3. `npm run deploy`.
+4. The sign-in page online does not create accounts. Add the owner's account in the console (Authentication), then an
+   empty document `founders/{their uid}` in Firestore. That account can then create the club and invite others.
