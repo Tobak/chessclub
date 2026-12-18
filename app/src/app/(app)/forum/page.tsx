@@ -25,7 +25,7 @@ export default function Forum() {
         {write && <button type="button" className="btn primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('New topic')}</button>}</div>
       <p className="muted" style={{ marginBottom: '1rem' }}>{t('Where the clubs of one kind talk to each other: here, every {kind} using the app.', { kind: t(KINDS[kindOf(org)].name).toLowerCase() })}{' '}
         {canEdit ? t('Everybody in those clubs reads what you write.') : t('Only the owner and those who can edit write here.')}</p>
-      {blocked && <p className="note err" style={{ marginBottom: '1rem' }}>{t('The administrator has stopped your club from writing in the forum. You can still read it.')}</p>}
+      {blocked && <p className="note err" style={{ marginBottom: '1rem' }}>{t('The moderator has stopped your club from writing in the forum. You can still read it.')}</p>}
       <Panel title={t('Topics')}>
         {!ready ? <p className="empty">{t('Loading…')}</p>
           : failed ? <p className="empty">{t('The forum could not be read. It needs a connection the first time.')}</p>

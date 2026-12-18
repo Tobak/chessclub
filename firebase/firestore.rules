@@ -205,7 +205,8 @@ service cloud.firestore {
     // The forum (app/src/lib/forum.ts): the clubs of one kind talk to each other, chess clubs with chess clubs.
     // Everybody in such a club reads it; owners and staff write, as their club and under their own name.
     // The administrator removes topics and replies, stops a club from writing (forumBlocks/{org}), and writes as
-    // "Administrator" (admin: true), all from the admin panel, which these rules do not bind. Nobody else gets that mark.
+    // "Moderator" (admin: true), all from the admin panel, which these rules do not bind. Nobody else gets that mark.
+    // Every edit and deletion leaves what was there before in forums/{kind}/log, for the admin panel only.
     match /forumBlocks/{org} {
       allow get: if isMember(org);
     }
@@ -225,12 +226,15 @@ service cloud.firestore {
       function mine() { return resource.data.byId == uid() && canEdit(resource.data.orgId) && !blocked(resource.data.orgId); }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function signed(d) { return filled(d.orgId, 60) && filled(d.club, 120) && filled(d.by, 120); }
+      function logPath(id) { return /databases/$(database)/documents/forums/$(kind)/log/$(id); }
+      // An edit names its new log entry in logId; a deletion's entry is gone-{topic} or gone-{topic}-{reply}.
+      function logged(id) { return id is string && !exists(logPath(id)) && existsAfter(logPath(id)); }
 
       match /topics/{topic} {
         function postPath(id) { return /databases/$(database)/documents/forums/$(kind)/topics/$(topic)/posts/$(id); }
         function validTopic() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['title', 'text', 'orgId', 'club', 'by', 'byId', 'at', 'lastAt', 'replies', 'lastPostId', 'goneId', 'editedAt', 'admin'])
+          return d.keys().hasOnly(['title', 'text', 'orgId', 'club', 'by', 'byId', 'at', 'lastAt', 'replies', 'lastPostId', 'goneId', 'editedAt', 'admin', 'logId'])
             && filled(d.title, 200) && filled(d.text, 5000) && signed(d);
         }
         allow read: if reader();
@@ -238,7 +242,8 @@ service cloud.firestore {
           && request.resource.data.at == request.time && request.resource.data.lastAt == request.time
           && request.resource.data.replies == 0 && request.resource.data.lastPostId == null && request.resource.data.editedAt == null;
         allow update: if validTopic() && (
-          (mine() && changed().hasOnly(['title', 'text', 'editedAt']) && request.resource.data.editedAt == request.time)
+          (mine() && changed().hasOnly(['title', 'text', 'editedAt', 'logId']) && request.resource.data.editedAt == request.time
+            && logged(request.resource.data.get('logId', null)))
           // A reply, written in the same batch: the count goes up by one, for a reply that was not there before.
           || (changed().hasOnly(['replies', 'lastAt', 'lastPostId']) && request.resource.data.replies == resource.data.replies + 1
             && request.resource.data.lastAt == request.time
@@ -247,20 +252,43 @@ service cloud.firestore {
           || (changed().hasOnly(['replies', 'goneId']) && request.resource.data.replies == resource.data.replies - 1
             && exists(postPath(request.resource.data.goneId)) && !existsAfter(postPath(request.resource.data.goneId))));
         // Others' replies are not the author's to take away: a topic goes only while it has none.
-        allow delete: if resource.data.byId == uid() && resource.data.replies == 0;
+        allow delete: if resource.data.byId == uid() && resource.data.replies == 0 && logged('gone-' + topic);
 
         match /posts/{post} {
           function topicAfter() { return getAfter(/databases/$(database)/documents/forums/$(kind)/topics/$(topic)).data; }
           function validPost() {
             let d = request.resource.data;
-            return d.keys().hasOnly(['text', 'orgId', 'club', 'by', 'byId', 'at', 'editedAt', 'admin']) && filled(d.text, 5000) && signed(d);
+            return d.keys().hasOnly(['text', 'orgId', 'club', 'by', 'byId', 'at', 'editedAt', 'admin', 'logId']) && filled(d.text, 5000) && signed(d);
           }
           allow read: if reader();
           allow create: if writer(request.resource.data) && validPost() && request.resource.data.at == request.time
             && request.resource.data.editedAt == null && topicAfter().lastPostId == post;
-          allow update: if mine() && validPost() && changed().hasOnly(['text', 'editedAt']) && request.resource.data.editedAt == request.time;
-          allow delete: if resource.data.byId == uid() && topicAfter().get('goneId', null) == post;
+          allow update: if mine() && validPost() && changed().hasOnly(['text', 'editedAt', 'logId']) && request.resource.data.editedAt == request.time
+            && logged(request.resource.data.get('logId', null));
+          allow delete: if resource.data.byId == uid() && topicAfter().get('goneId', null) == post && logged('gone-' + topic + '-' + post);
         }
+      }
+
+      // What an author changed or deleted, as it was before: written in the same batch, by the author, copied whole.
+      // Nobody reads it in the app; the admin panel does, and writes its own deletions here too.
+      match /log/{entry} {
+        function topicPath(t) { return /databases/$(database)/documents/forums/$(kind)/topics/$(t); }
+        function postPath(t, p) { return /databases/$(database)/documents/forums/$(kind)/topics/$(t)/posts/$(p); }
+        function copied(d, was) {
+          return was.byId == uid() && d.text == was.text && d.title == was.get('title', null)
+            && d.orgId == was.orgId && d.club == was.club && d.by == was.by && d.written == was.at;
+        }
+        function happened(d, path, gone) {
+          return exists(path) && copied(d, get(path).data) && (d.action == 'edit'
+            ? existsAfter(path) && getAfter(path).data.get('logId', null) == entry
+            : d.action == 'delete' && entry == gone && !existsAfter(path));
+        }
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['action', 'topic', 'post', 'title', 'text', 'orgId', 'club', 'by', 'byId', 'written', 'at'])
+          && request.resource.data.byId == uid() && request.resource.data.at == request.time && request.resource.data.topic is string
+          && (request.resource.data.post == null
+            ? happened(request.resource.data, topicPath(request.resource.data.topic), 'gone-' + request.resource.data.topic)
+            : request.resource.data.post is string && happened(request.resource.data, postPath(request.resource.data.topic, request.resource.data.post),
+              'gone-' + request.resource.data.topic + '-' + request.resource.data.post));
       }
     }
 

@@ -14,8 +14,8 @@ export const when = (at: Timestamp | null | undefined) =>
 /** "Name, Club, 3 Dec 2026 19:40, edited" */
 export const byline = (x: Topic | Post) => [...(x.admin ? [] : [x.by, x.club]), when(x.at), x.editedAt && t('edited')].filter(Boolean).join(', ');
 
-/** The mark on what the administrator wrote. Nobody else can write with it. */
-export const AdminTag = () => <span className="tag gold">{t('Administrator')}</span>;
+/** The mark on what the administrator wrote, from the admin panel, as the forum's moderator. Nobody else can write with it. */
+export const AdminTag = () => <span className="tag gold">{t('Moderator')}</span>;
 
 /** A new topic, or its author changing one. `onDone` gets the topic's id. */
 export function TopicDialog({ topic, onClose, onDone }: { topic?: Topic; onClose: () => void; onDone?: (id: string) => void }) {
@@ -24,7 +24,7 @@ export function TopicDialog({ topic, onClose, onDone }: { topic?: Topic; onClose
   const [text, setText] = useState(topic?.text ?? '');
   const save = () => {
     if (!title.trim() || !text.trim()) return;
-    if (topic) { editTopic(org, topic.id, title, text); toast(t('Topic saved')); onClose(); return; }
+    if (topic) { editTopic(org, topic, title, text); toast(t('Topic saved')); onClose(); return; }
     const id = startTopic(org, me, title, text);
     toast(t('Topic posted'));
     onDone?.(id);
@@ -45,7 +45,7 @@ export function PostDialog({ topic, post, onClose }: { topic: string; post: Post
   const [text, setText] = useState(post.text);
   const save = () => {
     if (!text.trim()) return;
-    editPost(org, topic, post.id, text);
+    editPost(org, topic, post, text);
     toast(t('Reply saved'));
     onClose();
   };

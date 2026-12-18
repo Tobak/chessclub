@@ -44,7 +44,7 @@ async function open() {
   state = await call('state');
   K ??= await (await fetch('/kinds.json')).json();
   $('project').textContent = state.local ? 'Local emulators' : `Live: ${state.project}`;
-  $('logout').hidden = $('panel').hidden = $('forum').hidden = !state.signedIn;
+  $('logout').hidden = $('panel').hidden = $('forum').hidden = $('history').hidden = !state.signedIn;
   $('door').hidden = state.signedIn;
   $('doorTitle').textContent = state.exists ? 'Sign in' : 'Create the administrator’s account';
   $('doorText').textContent = state.exists ? state.admin : `${state.admin} has no Chess Club account yet. Choose its password, at least 8 characters.`;
@@ -53,6 +53,8 @@ async function open() {
   else { users = []; $('rows').replaceChildren(); $('door').password.focus(); }
 }
 async function load() { users = await call('users'); draw(); await loadForum(); }
+/** The forum and its history: whatever changes one may change the other. */
+const loadForum = async () => { await loadTopics(); await loadHistory(); };
 
 function draw() {
   const q = $('search').value.trim().toLowerCase();
@@ -192,12 +194,12 @@ let forum = { topics: [], blocked: [] };
 const time = s => (s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 /** null from the server: the account is gone. Missing: a server from before emails were looked up; restart it. */
 const account = x => (x.email === undefined ? '' : ` (${x.email ?? 'account deleted'})`);
-const signed = x => `${x.admin ? 'Administrator (you)' : `${x.by}${account(x)}, ${x.club}`}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
-/** What the administrator writes, as clubs see it: signed "Administrator". */
-const message = (rows = 6) => h('label', {}, 'Message, signed “Administrator”', h('textarea', { name: 'text', required: true, maxLength: 5000, rows }));
+const signed = x => `${x.admin ? 'Moderator (you)' : `${x.by}${account(x)}, ${x.club}`}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
+/** What the administrator writes, as clubs see it: signed "Moderator". */
+const message = (rows = 6) => h('label', {}, 'Message, signed “Moderator”', h('textarea', { name: 'text', required: true, maxLength: 5000, rows }));
 const isBlocked = org => forum.blocked.some(b => b.org === org);
 
-async function loadForum() {
+async function loadTopics() {
   forum = await call('forum');
   $('forumCount').textContent = `${forum.topics.length} ${forum.topics.length === 1 ? 'topic' : 'topics'}, the latest 50 of each kind`;
   $('noTopics').hidden = forum.topics.length > 0;
@@ -220,7 +222,7 @@ function topicRow(x) {
       !x.admin && !isBlocked(x.orgId) && b(`Block ${x.club}`, () => block(x)),
       b('Delete', () => dropTopic(x), 'danger'))));
 }
-/** The topic and its replies, each of which can be deleted here, and a reply as the administrator. */
+/** The topic and its replies, each of which can be deleted here, and a reply as the moderator. */
 async function read(x) {
   const { posts } = await call('posts', { kind: x.kind, topic: x.id });
   const list = h('div', { className: 'posts' }, ...posts.map(r => {
@@ -230,7 +232,7 @@ async function read(x) {
     return box;
   }));
   ask({
-    title: x.title, yes: 'Reply as Administrator',
+    title: x.title, yes: 'Reply as Moderator',
     body: [p(signed(x), 'muted small'), p(x.text, 'said'), h('h2', {}, `${posts.length} ${posts.length === 1 ? 'reply' : 'replies'}`), posts.length ? list : p('None.', 'muted'), message(4)],
     work: async f => { await call('say', { kind: x.kind, topic: x.id, text: f.text.value }); await loadForum(); },
   });
@@ -238,7 +240,7 @@ async function read(x) {
 /** A new topic, in the forum of one kind of club. */
 function startTopic() {
   ask({
-    title: 'New topic as Administrator', yes: 'Post topic',
+    title: 'New topic as Moderator', yes: 'Post topic',
     body: [
       h('label', {}, 'Forum', h('select', { name: 'kind' }, ...Object.entries(K.kinds).map(([id, k]) => h('option', { value: id, textContent: k.name })))),
       h('label', {}, 'Title', h('input', { name: 'title', required: true, maxLength: 200, autocomplete: 'off' })),
@@ -264,6 +266,22 @@ function block(x) {
   });
 }
 
+// ── Its history ──────────────────────────────────────────────────────────
+// Every edit and deletion, by its author or here, with what was there before it. Kept for good: nothing removes it.
+async function loadHistory() {
+  const { entries } = await call('history');
+  $('historyCount').textContent = `${entries.length} ${entries.length === 1 ? 'change' : 'changes'}, the latest 100`;
+  $('noEntries').hidden = entries.length > 0;
+  $('entries').replaceChildren(...entries.map(x => h('tr', {},
+    h('td', { className: 'date' }, time(x.at)),
+    h('td', {}, h('span', { className: `tag ${x.action === 'delete' ? 'bad' : ''}` },
+      `${x.action === 'delete' ? 'Deleted' : 'Edited'} ${x.post ? 'reply' : 'topic'}`),
+      x.moderator && h('div', { className: 'muted small' }, 'by you, here')),
+    h('td', {}, K.kinds[x.kind]?.name ?? x.kind),
+    h('td', { className: 'small' }, x.admin ? 'Moderator (you)' : `${x.by}${account(x)}, ${x.club}`, h('div', { className: 'muted' }, `written ${time(x.written)}`)),
+    h('td', {}, x.title && h('strong', {}, x.title), p(x.text, 'said')))));
+}
+
 $('door').onsubmit = e => {
   e.preventDefault();
   void run($('doorButton'), async () => {
@@ -280,4 +298,5 @@ $('dialog').onclose = () => $('dialogBody').replaceChildren(); // passwords and 
 $('search').oninput = draw;
 $('forumRefresh').onclick = () => run($('forumRefresh'), loadForum);
 $('forumNew').onclick = startTopic;
+$('historyRefresh').onclick = () => run($('historyRefresh'), loadHistory);
 open().catch(e => fail(e));

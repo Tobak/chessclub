@@ -63,9 +63,11 @@ the writer's, as they are at that moment (the rules check both, so nobody writes
 `forums/{kind}/topics/{id}` and `.../posts/{id}`, outside the club, and unlike the club's records it is read live, a
 page at a time, not kept whole on every device (`src/lib/forum.ts`).
 
-Authors change or delete their own words. A topic with replies stays: the replies are other people's. Everything else
+Authors change or delete their own words, and each change or deletion writes what was there before to
+`forums/{kind}/log` in the same batch (the rules check it is a faithful copy); only the admin panel reads it. A topic with replies stays: the replies are other people's. Everything else
 is the administrator's, in the admin panel (`../admin`): reading, deleting any topic or reply, and blocking a club,
-which then still reads but writes nothing (`forumBlocks/{org}`).
+which then still reads but writes nothing (`forumBlocks/{org}`). What the administrator writes there is signed
+"Moderator".
 
 ## How the money works
 

@@ -39,7 +39,11 @@ of its own.
   which can be deleted there; *Delete* takes a whole topic with its replies. *Block* stops a club from writing in the
   forum: it can still read it, and the app tells it so. What it wrote stays until you delete it. Authors can only
   remove their own words, and not a topic others have replied to: that is left to you. Deleting a club unblocks it.
-- *New topic as Administrator*, and the reply box under *Read*, write in the forum signed "Administrator", with a mark in
+- *New topic as Moderator*, and the reply box under *Read*, write in the forum signed "Moderator", with a mark in
   the app that nobody else can use. Clubs can reply; only you can delete it, here.
-- Loading the forum reads one document per topic shown and per blocked club; *Read* one per reply.
+- *Forum history*, under the forum: the latest 100 edits and deletions, each with what was there before it and who had
+  written it. Authors' own edits and deletions are recorded by the app in the same write, and the rules refuse them
+  otherwise; deletions here are recorded too, marked "by you, here". Nothing removes the history.
+- Loading the forum reads one document per topic shown and per blocked club, and up to 100 per kind of club for the
+  history; *Read* one per reply.
 - Port 4720: next to the Easycust admin (4700) and clear of the emulators' 4710.

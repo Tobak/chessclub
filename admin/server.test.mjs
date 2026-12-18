@@ -141,14 +141,14 @@ test('reads the forum, deletes replies and topics, blocks a club', async () => {
 
   assert.equal((await call('say', { kind: 'chess', topic: 't', text: 'Please keep it friendly.' })).status, 200);
   const mine = (await call('posts', { kind: 'chess', topic: 't' })).json.posts.at(-1);
-  assert.deepEqual([mine.admin, mine.by, mine.text, mine.email], [true, 'Administrator', 'Please keep it friendly.', 'greyhatt@gmail.com']);
+  assert.deepEqual([mine.admin, mine.by, mine.text, mine.email], [true, 'Moderator', 'Please keep it friendly.', 'greyhatt@gmail.com']);
   assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '3');
   assert.equal((await call('say', { kind: 'chess', topic: 't', text: '  ' })).status, 400);
   assert.equal((await call('say', { kind: 'chess', topic: 'nope', text: 'Hi' })).status, 400);
   assert.equal((await call('say', { kind: 'band', text: 'No title' })).status, 400);
   assert.equal((await call('say', { kind: 'band', title: 'Welcome', text: 'Ask here.' })).status, 200);
   const news = (await call('forum')).json.topics.find(x => x.kind === 'band');
-  assert.deepEqual([news.title, news.admin, news.replies, news.by], ['Welcome', true, 0, 'Administrator']);
+  assert.deepEqual([news.title, news.admin, news.replies, news.by], ['Welcome', true, 0, 'Moderator']);
   assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: mine.id })).status, 200);
   assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: 'a' })).status, 200);
   assert.equal(await there('forums/chess/topics/t/posts/a'), false);
@@ -157,6 +157,19 @@ test('reads the forum, deletes replies and topics, blocks a club', async () => {
   assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '1');
   assert.equal((await call('unpost', { kind: 'chess', topic: 't' })).status, 200);
   for (const gone of ['forums/chess/topics/t', 'forums/chess/topics/t/posts/b']) assert.equal(await there(gone), false, gone);
+
+  // What the app logged with an author's edit, and every deletion here: newest first, with the writer's email.
+  await store('forums/chess/log/e1', { action: 'edit', topic: 'u', text: 'Old words', club: 'Club f', by: 'gil', byId: gil.uid, written: new Date(1), at: new Date(5) });
+  const { entries } = (await call('history')).json;
+  assert.deepEqual(entries.map(x => [x.id, x.action, x.post, x.text, x.moderator, x.email]).sort(), [
+    ['e1', 'edit', null, 'Old words', false, 'gil@x.test'],
+    ['gone-t', 'delete', null, 'From fay', true, 'fay@x.test'],
+    ['gone-t-a', 'delete', 'a', 'From gil', true, 'gil@x.test'],
+    ['gone-t-b', 'delete', 'b', 'From fay', true, 'fay@x.test'],
+    [`gone-t-${mine.id}`, 'delete', mine.id, 'Please keep it friendly.', true, 'greyhatt@gmail.com'],
+  ].sort());
+  assert.equal(entries.find(x => x.id === 'gone-t').title, 'Team match?');
+  assert.equal(entries.find(x => x.id === `gone-t-${mine.id}`).admin, true);
 
   assert.equal((await call('block', { org: 'f', on: true })).status, 200);
   assert.deepEqual((await call('forum')).json.blocked.map(b => [b.org, b.name]), [['f', 'Club f']]);

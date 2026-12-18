@@ -290,7 +290,7 @@ export const el = {
   'Where the clubs of one kind talk to each other: here, every {kind} using the app.': 'Εδώ συζητούν μεταξύ τους οι σύλλογοι του ίδιου είδους: κάθε {kind} που χρησιμοποιεί την εφαρμογή.',
   'Everybody in those clubs reads what you write.': 'Ό,τι γράφετε το διαβάζουν όλοι σε αυτούς τους συλλόγους.',
   'Only the owner and those who can edit write here.': 'Εδώ γράφουν μόνο ο ιδιοκτήτης και όσοι μπορούν να κάνουν αλλαγές.',
-  'The administrator has stopped your club from writing in the forum. You can still read it.': 'Ο διαχειριστής έχει σταματήσει τον σύλλογό σας από το να γράφει στο φόρουμ. Μπορείτε ακόμη να το διαβάζετε.',
+  'The moderator has stopped your club from writing in the forum. You can still read it.': 'Ο συντονιστής έχει σταματήσει τον σύλλογό σας από το να γράφει στο φόρουμ. Μπορείτε ακόμη να το διαβάζετε.',
   'The forum could not be read. It needs a connection the first time.': 'Το φόρουμ δεν διαβάστηκε. Την πρώτη φορά χρειάζεται σύνδεση.',
   'No topics yet. Start the first one.': 'Δεν υπάρχουν θέματα ακόμη. Ξεκινήστε το πρώτο.', 'Latest reply': 'Τελευταία απάντηση',
   'One reply': 'Μία απάντηση', '{n} replies': '{n} απαντήσεις', 'Older topics': 'Παλαιότερα θέματα', 'edited': 'επεξεργασμένο',
@@ -298,7 +298,7 @@ export const el = {
   'Delete this topic?': 'Διαγραφή του θέματος;', 'Delete this reply?': 'Διαγραφή της απάντησης;',
   'It is gone for every club. This cannot be undone.': 'Χάνεται για όλους τους συλλόγους. Δεν αναιρείται.',
   'Edit reply': 'Επεξεργασία απάντησης', 'Delete reply': 'Διαγραφή απάντησης', 'Save reply': 'Αποθήκευση απάντησης', 'Reply saved': 'Η απάντηση αποθηκεύτηκε',
-  'No replies yet.': 'Καμία απάντηση ακόμη.', 'Administrator': 'Διαχειριστής', 'No replies': 'Καμία απάντηση', 'Your reply': 'Η απάντησή σας', 'Reply': 'Απάντηση',
+  'No replies yet.': 'Καμία απάντηση ακόμη.', 'Moderator': 'Συντονιστής', 'No replies': 'Καμία απάντηση', 'Your reply': 'Η απάντησή σας', 'Reply': 'Απάντηση',
   // The guide: app/(app)/howto, lib/howto.ts
   'How to': 'Οδηγίες', 'Topics': 'Θέματα', 'Open this page': 'Άνοιγμα της σελίδας', 'See it larger': 'Σε μεγαλύτερο μέγεθος', 'Picture': 'Εικόνα',
   // Kinds of club and their modules: lib/kinds.ts

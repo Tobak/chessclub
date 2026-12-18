@@ -1,6 +1,6 @@
 'use client';
 import {
-  collection, doc, getDoc, increment, limit, onSnapshot, orderBy, query, serverTimestamp, writeBatch, type Timestamp,
+  collection, doc, getDoc, increment, limit, onSnapshot, orderBy, query, serverTimestamp, writeBatch, type Timestamp, type WriteBatch,
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
@@ -13,13 +13,14 @@ import type { Member, Org } from './types';
  * forums/{kind}/topics/{id}, and its replies in topics/{id}/posts/{id}. Unlike the club's own records
  * these are not kept whole on every device (lib/store.ts): they are other clubs' words, read live, a page at a time.
  * Everybody in a club reads; owners and staff write, signed with the club's name and their own.
- * The administrator removes posts and blocks a club from the admin panel (forumBlocks/{org}).
+ * The administrator removes posts and blocks a club from the admin panel (forumBlocks/{org}), and writes there as "Moderator".
+ * Every edit and deletion leaves what was there before in forums/{kind}/log, in the same write: only the admin panel reads it.
  * firestore.rules check all of it.
  */
 
 interface Signed {
   orgId: string; club: string; by: string; byId: string; at: Timestamp | null; editedAt: Timestamp | null;
-  /** Written by the administrator, from the admin panel: shown as such, and only changed there. */
+  /** Written by the administrator, from the admin panel: shown as the moderator's, and only changed there. */
   admin?: boolean;
 }
 export interface Topic extends Signed {
@@ -41,6 +42,18 @@ const topicDoc = (org: Org, id: string) => doc(topics(org), id);
 const posts = (org: Org, topic: string) => collection(topicDoc(org, topic), 'posts');
 /** The rules compare these with the club and the member as they are now. */
 const signed = (org: Org, me: Member) => ({ orgId: org.id, club: org.name, by: me.name, byId: me.id });
+/**
+ * What was there before an edit or a deletion, for the log. The rules compare it with the stored words, field by field.
+ * An edit's entry has a new id that the edit names (logId); a deletion's is gone-{topic} or gone-{topic}-{reply}.
+ */
+function log(b: WriteBatch, org: Org, action: 'edit' | 'delete', topic: string, was: Topic | Post, post: string | null = null): string {
+  const id = action === 'edit' ? newId() : ['gone', topic, ...(post ? [post] : [])].join('-');
+  b.set(doc(db, 'forums', kindOf(org), 'log', id), {
+    action, topic, post, title: 'title' in was ? was.title : null, text: was.text,
+    orgId: was.orgId, club: was.club, by: was.by, byId: was.byId, written: was.at, at: serverTimestamp(),
+  });
+  return id;
+}
 
 /** The topics with the latest replies first, `pages` pages of them. `more` says whether there may be others. */
 export function useTopics(org: Org, pages: number) {
@@ -96,25 +109,29 @@ export function reply(org: Org, me: Member, topic: string, text: string): void {
   b.update(topicDoc(org, topic), { replies: increment(1), lastAt: serverTimestamp(), lastPostId: id });
   report(b.commit());
 }
-export function editTopic(org: Org, topic: string, title: string, text: string): void {
+export function editTopic(org: Org, topic: Topic, title: string, text: string): void {
   const b = writeBatch(db);
-  b.update(topicDoc(org, topic), { title: title.trim(), text: text.trim(), editedAt: serverTimestamp() });
+  const logId = log(b, org, 'edit', topic.id, topic);
+  b.update(topicDoc(org, topic.id), { title: title.trim(), text: text.trim(), editedAt: serverTimestamp(), logId });
   report(b.commit());
 }
-export function editPost(org: Org, topic: string, post: string, text: string): void {
+export function editPost(org: Org, topic: string, post: Post, text: string): void {
   const b = writeBatch(db);
-  b.update(doc(posts(org, topic), post), { text: text.trim(), editedAt: serverTimestamp() });
+  const logId = log(b, org, 'edit', topic, post, post.id);
+  b.update(doc(posts(org, topic), post.id), { text: text.trim(), editedAt: serverTimestamp(), logId });
   report(b.commit());
 }
 /** Only while nobody has replied: the replies are other people's. */
-export function deleteTopic(org: Org, topic: string): void {
+export function deleteTopic(org: Org, topic: Topic): void {
   const b = writeBatch(db);
-  b.delete(topicDoc(org, topic));
+  log(b, org, 'delete', topic.id, topic);
+  b.delete(topicDoc(org, topic.id));
   report(b.commit());
 }
-export function deletePost(org: Org, topic: string, post: string): void {
+export function deletePost(org: Org, topic: string, post: Post): void {
   const b = writeBatch(db);
-  b.delete(doc(posts(org, topic), post));
-  b.update(topicDoc(org, topic), { replies: increment(-1), goneId: post });
+  log(b, org, 'delete', topic, post, post.id);
+  b.delete(doc(posts(org, topic), post.id));
+  b.update(topicDoc(org, topic), { replies: increment(-1), goneId: post.id });
   report(b.commit());
 }

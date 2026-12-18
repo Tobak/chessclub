@@ -142,6 +142,8 @@ async function target(uid) {
 // ── The forum ────────────────────────────────────────────────────────────
 // forums/{kind}/topics/{id}/posts/{id} (app/src/lib/forum.ts). The rules let authors remove only their own words:
 // the rest is the administrator's, here. A club in forumBlocks reads the forum and writes nothing.
+// forums/{kind}/log keeps what each edit and deletion replaced or took away: the app writes it with the change, this
+// panel with its own deletions, and only this panel reads it.
 const idOf = (v, what) => { const id = text(v, 128); if (!id || id.includes('/')) throw new Say(`No such ${what}.`); return id; };
 const forumOf = kind => { if (!Object.hasOwn(KINDS, kind)) throw new Say('No such forum.'); return db.collection(`forums/${kind}/topics`); };
 const when = v => v?.toDate?.().toISOString() ?? null;
@@ -155,6 +157,30 @@ async function withEmails(list) {
   }
   return list.map(x => ({ ...x, email: emails.get(x.byId) ?? null }));
 }
+
+const HISTORY = 100;
+/** The latest edits and deletions of every kind, newest first, each with what was there before. */
+async function history() {
+  const list = [];
+  for (const kind of Object.keys(KINDS)) {
+    const got = await db.collection(`forums/${kind}/log`).orderBy('at', 'desc').limit(HISTORY).get();
+    list.push(...got.docs.map(d => {
+      const x = d.data();
+      return { kind, id: d.id, action: x.action, topic: x.topic, post: x.post ?? null, title: x.title ?? null, text: x.text, club: x.club, by: x.by, byId: x.byId,
+        admin: x.admin === true, moderator: x.moderator === true, written: when(x.written), at: when(x.at) };
+    }));
+  }
+  list.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+  return { entries: await withEmails(list.slice(0, HISTORY)) };
+}
+/** What the moderator deletes goes in the log like the rest, marked as theirs. */
+const gone = (kind, d, topic, post = null) => {
+  const x = d.data();
+  return [db.doc(`forums/${kind}/log/${['gone', topic, ...(post ? [post] : [])].join('-')}`), {
+    action: 'delete', topic, post, title: x.title ?? null, text: x.text ?? '', orgId: x.orgId ?? null, club: x.club ?? null, by: x.by ?? null, byId: x.byId ?? null,
+    written: x.at ?? null, at: FieldValue.serverTimestamp(), moderator: true, ...(x.admin === true && { admin: true }),
+  }];
+};
 
 /** The latest topics of every kind, and the clubs that are blocked. */
 async function forum() {
@@ -206,14 +232,14 @@ const ACTIONS = {
     return { posts: await withEmails(got.docs.map(said)) };
   },
   /**
-   * Writes in the forum as "Administrator": a new topic when there is a title, else a reply to `topic`.
+   * Writes in the forum as "Moderator": a new topic when there is a title, else a reply to `topic`.
    * The app shows it marked as the administrator's; the rules let nobody else write with that mark.
    */
   async say({ kind, topic, title, text: words }) {
     const topics = forumOf(kind);
     const body = text(words, 5000);
     if (!body) throw new Say('Write a message first.');
-    const me = { orgId: 'admin', club: 'Administrator', by: 'Administrator', byId: (await auth.getUserByEmail(ADMIN)).uid, admin: true, editedAt: null };
+    const me = { orgId: 'admin', club: 'Moderator', by: 'Moderator', byId: (await auth.getUserByEmail(ADMIN)).uid, admin: true, editedAt: null };
     const now = FieldValue.serverTimestamp();
     if (!topic) {
       const heading = text(title, 200);
@@ -229,14 +255,25 @@ const ACTIONS = {
       x.update(ref, { replies: FieldValue.increment(1), lastAt: now, lastPostId: post.id });
     });
   },
-  /** A reply, or a whole topic with its replies. */
+  /** A reply, or a whole topic with its replies. Each goes in the log first, as it was. */
   async unpost({ kind, topic, post }) {
     const ref = forumOf(kind).doc(idOf(topic, 'topic'));
-    if (!post) { await db.recursiveDelete(ref); return; }
+    if (!post) {
+      const [was, replies] = [await ref.get(), await ref.collection('posts').get()];
+      const entries = [...(was.exists ? [gone(kind, was, ref.id)] : []), ...replies.docs.map(d => gone(kind, d, ref.id, d.id))];
+      for (let i = 0; i < entries.length; i += 400) {
+        const b = db.batch();
+        for (const [at, data] of entries.slice(i, i + 400)) b.set(at, data);
+        await b.commit();
+      }
+      await db.recursiveDelete(ref);
+      return;
+    }
     const reply = ref.collection('posts').doc(idOf(post, 'reply'));
     await db.runTransaction(async x => {
-      const [was, topicThere] = [(await x.get(reply)).exists, (await x.get(ref)).exists]; // all reads before any write
-      if (!was) return;
+      const [was, topicThere] = [await x.get(reply), (await x.get(ref)).exists]; // all reads before any write
+      if (!was.exists) return;
+      x.set(...gone(kind, was, ref.id, reply.id));
       x.delete(reply);
       if (topicThere) x.update(ref, { replies: FieldValue.increment(-1) });
     });
@@ -313,6 +350,10 @@ async function answer(q, r) {
   if (q.method === 'GET' && path === '/api/forum') {
     if (!signedIn(q)) throw new Say('Sign in again.', 401);
     return forum();
+  }
+  if (q.method === 'GET' && path === '/api/history') {
+    if (!signedIn(q)) throw new Say('Sign in again.', 401);
+    return history();
   }
   if (q.method !== 'POST' || !path.startsWith('/api/')) throw new Say('Not found.', 404);
   if (q.headers.origin !== `http://${q.headers.host}`) throw new Say('Not allowed.', 403);

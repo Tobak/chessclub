@@ -30,19 +30,19 @@ export default function TopicPage() {
   };
   const dropTopic = async () => {
     if (!await confirm({ title: t('Delete this topic?'), text: t('It is gone for every club. This cannot be undone.'), yes: t('Delete'), danger: true })) return;
-    deleteTopic(org, topic.id);
+    deleteTopic(org, topic);
     toast(t('Topic deleted'));
     router.push('/forum');
   };
   const dropPost = async (p: Post) => {
     if (!await confirm({ title: t('Delete this reply?'), text: t('It is gone for every club. This cannot be undone.'), yes: t('Delete'), danger: true })) return;
-    deletePost(org, topic.id, p.id);
+    deletePost(org, topic.id, p);
   };
   return (
     <>
       <div className="head"><h1>{topic.title}</h1>
         {mine(topic) && <button type="button" className="btn" onClick={() => setOpen('edit')}><Pencil size={16} aria-hidden />{t('Edit')}</button>}
-        {/* Once others have replied it is theirs too: only the administrator removes it then. */}
+        {/* Once others have replied it is theirs too: only the moderator removes it then. */}
         {mine(topic) && topic.replies === 0 && <button type="button" className="btn danger" onClick={() => void dropTopic()}><Trash2 size={16} aria-hidden />{t('Delete')}</button>}
       </div>
       <article className="panel post" style={{ marginBottom: '1rem' }}>

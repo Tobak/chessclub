@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 let env: RulesTestEnvironment;
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8280').split(':');
@@ -298,8 +298,36 @@ describe('the forum between clubs', () => {
     b.update(doc(db, 'forums/chess/topics/t'), topicChange);
     return b.commit();
   };
-  const unanswer = (who: string, id = 'r1', withTopic = true) => {
+  /** What the app writes to the log: the stored words as they are, read without rules. */
+  const before = async (path: string) => {
+    let was: Record<string, unknown> = {};
+    await env.withSecurityRulesDisabled(async c => { was = (await getDoc(doc(c.firestore(), path))).data() ?? {}; });
+    return was;
+  };
+  const logged = async () => {
+    let list: unknown[][] = [];
+    await env.withSecurityRulesDisabled(async c => { list = (await getDocs(collection(c.firestore(), 'forums/chess/log'))).docs.map(d => [d.id, d.data().action, d.data().text]); });
+    return list.sort();
+  };
+  const entry = (was: Record<string, unknown>, action: string, post: string | null, change: object = {}) => ({
+    action, topic: 't', post, title: was.title ?? null, text: was.text, orgId: was.orgId, club: was.club, by: was.by, byId: was.byId, written: was.at, at: now(), ...change,
+  });
+  /** An edit as the app sends it: the old words to the log, the new ones in place. */
+  const edit = async (who: string, path: string, change: object, logChange: object = {}, log = true, id = 'e1') => {
+    const db = as(who), b = writeBatch(db), post = path.split('/posts/')[1] ?? null;
+    if (log) b.set(doc(db, `forums/chess/log/${id}`), entry(await before(path), 'edit', post, logChange));
+    b.update(doc(db, path), { ...change, editedAt: now(), ...(log && { logId: id }) });
+    return b.commit();
+  };
+  const unstart = async (who: string, logChange: object = {}, log = true) => {
     const db = as(who), b = writeBatch(db);
+    if (log) b.set(doc(db, 'forums/chess/log/gone-t'), entry(await before('forums/chess/topics/t'), 'delete', null, logChange));
+    b.delete(doc(db, 'forums/chess/topics/t'));
+    return b.commit();
+  };
+  const unanswer = async (who: string, id = 'r1', withTopic = true) => {
+    const db = as(who), b = writeBatch(db);
+    b.set(doc(db, `forums/chess/log/gone-t-${id}`), entry(await before(`forums/chess/topics/t/posts/${id}`), 'delete', id));
     b.delete(doc(db, `forums/chess/topics/t/posts/${id}`));
     if (withTopic) b.update(doc(db, 'forums/chess/topics/t'), { replies: increment(-1), goneId: id });
     return b.commit();
@@ -340,28 +368,47 @@ describe('the forum between clubs', () => {
   test('authors change and delete their own words; a topic with replies stays', async () => {
     await assertSucceeds(start('sam'));
     await assertSucceeds(answer('pia', 'p', 'Other club'));
-    await assertSucceeds(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { title: 'Team match in March', editedAt: now() }));
-    await assertFails(updateDoc(doc(as('pia'), 'forums/chess/topics/t'), { title: 'Mine now', editedAt: now() }));
-    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { club: 'Renamed', editedAt: now() }));
-    await assertSucceeds(updateDoc(doc(as('pia'), 'forums/chess/topics/t/posts/r1'), { text: 'Yes, we are!', editedAt: now() }));
-    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t/posts/r1'), { text: 'No', editedAt: now() }));
-    await assertFails(deleteDoc(doc(as('sam'), 'forums/chess/topics/t'))); // pia's reply is in it
+    await assertSucceeds(edit('sam', 'forums/chess/topics/t', { title: 'Team match in March' }));
+    await assertFails(edit('pia', 'forums/chess/topics/t', { title: 'Mine now' }));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { club: 'Renamed' }));
+    await assertSucceeds(edit('pia', 'forums/chess/topics/t/posts/r1', { text: 'Yes, we are!' }, {}, true, 'e2'));
+    await assertFails(edit('sam', 'forums/chess/topics/t/posts/r1', { text: 'No' }, {}, true, 'e3'));
+    await assertFails(unstart('sam')); // pia's reply is in it
     await assertFails(unanswer('sam'));
     await assertFails(unanswer('pia', 'r1', false)); // the count would be wrong
     await assertSucceeds(unanswer('pia'));
-    await assertFails(deleteDoc(doc(as('pia'), 'forums/chess/topics/t')));
-    await assertSucceeds(deleteDoc(doc(as('sam'), 'forums/chess/topics/t')));
+    await assertFails(unstart('pia'));
+    await assertSucceeds(unstart('sam'));
+    expect(await logged()).toEqual([['e1', 'edit', 'Anyone free in March?'], ['e2', 'edit', 'We are!'], ['gone-t', 'delete', 'Anyone free in March?'], ['gone-t-r1', 'delete', 'Yes, we are!']]);
+  });
+  test('every edit and deletion leaves the words it replaced in the log, which nobody reads in the app', async () => {
+    await assertSucceeds(start('sam'));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Changed quietly' }, {}, false));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Changed' }, { text: 'Something I never said' }));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Changed' }, { action: 'delete' }));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Changed' }, { byId: 'olga' }));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Changed' }, { extra: 1 }));
+    await assertSucceeds(edit('sam', 'forums/chess/topics/t', { text: 'Changed' }));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Again' })); // the same entry twice
+    await assertFails(setDoc(doc(as('sam'), 'forums/chess/log/e2'), entry(await before('forums/chess/topics/t'), 'edit', null))); // with no edit
+    for (const who of ['sam', 'olga', 'pia']) await assertFails(getDocs(collection(as(who), 'forums/chess/log')));
+    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/log/e1'), { text: 'Tidied' }));
+    await assertFails(deleteDoc(doc(as('sam'), 'forums/chess/log/e1')));
+    await assertFails(unstart('sam', {}, false));
+    await assertFails(unstart('sam', { text: 'Nothing' }));
+    await assertSucceeds(unstart('sam'));
+    expect(await logged()).toEqual([['e1', 'edit', 'Anyone free in March?'], ['gone-t', 'delete', 'Changed']]);
   });
   test('only the admin panel writes as the administrator; clubs reply to it', async () => {
     await assertFails(start('sam', { ...topic(), admin: true }));
     await assertFails(start('sam', { ...topic(), admin: false }));
     await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'forums/chess/topics/t'),
-      { ...topic(), orgId: 'admin', club: 'Administrator', by: 'Administrator', byId: 'root', admin: true, at: Timestamp.now(), lastAt: Timestamp.now() }));
+      { ...topic(), orgId: 'admin', club: 'Moderator', by: 'Moderator', byId: 'root', admin: true, at: Timestamp.now(), lastAt: Timestamp.now() }));
     await assertSucceeds(getDocs(collection(as('vic'), 'forums/chess/topics')));
     await assertSucceeds(answer('pia', 'p', 'Other club'));
     await assertFails(updateDoc(doc(as('pia'), 'forums/chess/topics/t'), { admin: false, replies: increment(1) }));
-    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { text: 'Mine now', editedAt: now() }));
-    await assertFails(deleteDoc(doc(as('sam'), 'forums/chess/topics/t')));
+    await assertFails(edit('sam', 'forums/chess/topics/t', { text: 'Mine now' }));
+    await assertFails(unstart('sam'));
   });
   test('a club the administrator blocked reads, and writes nothing', async () => {
     await assertSucceeds(start('sam'));
