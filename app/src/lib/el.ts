@@ -250,7 +250,7 @@ export const el = {
   'One result to enter.': 'Μένει ένα αποτέλεσμα.', '{n} results to enter.': 'Μένουν {n} αποτελέσματα.',
   'Every result is in. The tournament is over.': 'Μπήκαν όλα τα αποτελέσματα. Το τουρνουά τελείωσε.', 'Every result is in. You can pair the next round.': 'Μπήκαν όλα τα αποτελέσματα. Μπορείτε να ζευγαρώσετε τον επόμενο γύρο.',
   '+ – − is a win by forfeit: it does not count for the rating, and the two may be paired again.': '+ – − σημαίνει νίκη χωρίς αγώνα (μη προσέλευση): δεν μετράει στη βαθμολογία και οι δύο μπορούν να ξαναζευγαρωθούν.',
-  'Final standings': 'Τελική κατάταξη', 'Standings': 'Κατάταξη',
+  'Final standings': 'Τελική κατάταξη', 'Standings': 'Κατάταξη', 'Print pairings': 'Εκτύπωση ζευγαριών', 'Print standings': 'Εκτύπωση κατάταξης',
   'Buchholz without the lowest: the points of the opponents, leaving out the weakest': 'Buchholz χωρίς τον χαμηλότερο: οι βαθμοί των αντιπάλων, εκτός του πιο αδύναμου',
   'Buchholz: the points of all the opponents': 'Buchholz: οι βαθμοί όλων των αντιπάλων',
   'Sonneborn-Berger: the points of the opponents beaten, and half of those drawn': 'Sonneborn-Berger: οι βαθμοί των αντιπάλων που κέρδισε, και οι μισοί όσων έφερε ισοπαλία',

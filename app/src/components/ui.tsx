@@ -99,8 +99,8 @@ export function useForm<T extends object>(start: T | (() => T)) {
   });
   return { f, put, bind };
 }
-export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return <section className="panel"><header><h2>{title}</h2>{action}</header>{children}</section>;
+export function Panel({ title, action, className, children }: { title: string; action?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={className ? `panel ${className}` : 'panel'}><header><h2>{title}</h2>{action}</header>{children}</section>;
 }
 /** Draws a long list a page at a time; a new filter starts it over. */
 export function useMore(total: number, reset: string, step = 50) {

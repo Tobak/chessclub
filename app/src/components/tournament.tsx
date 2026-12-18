@@ -67,20 +67,28 @@ export function TournamentView({ event, tour }: { event: ClubEvent; tour: Tourna
     if (!e.out && !await confirm({ title: t('Withdraw {name}?', { name: name(e.id) }), text: t('They are not paired in the rounds still to come. What they played stays.'), yes: t('Withdraw') })) return;
     update('tournaments', tour.id, { players: tour.players.map(p => (p.id === e.id ? { ...p, out: !p.out } : p)) });
   };
+  /** Prints one of the two: the pairings of the round shown, for the boards, or the standings. */
+  const printOut = (what: 'pairs' | 'table') => {
+    const root = document.documentElement;
+    root.dataset.print = what;
+    addEventListener('afterprint', () => delete root.dataset.print, { once: true });
+    window.print();
+  };
   const missing = r ? r.pairs.length - r.pairs.filter(p => find(gameId(tour.id, round, p))).length : 0;
 
   return (
     <div className="tour">
       <div className="head">
         <h2>{t(swiss ? 'Swiss, {n} rounds' : tour.system === 'robin' ? 'Round robin, {n} rounds' : 'Double round robin, {n} rounds', { n: tour.rounds })}</h2>
-        {last > 0 && <button type="button" className="btn" onClick={() => window.print()}><Printer size={16} aria-hidden />{t('Print')}</button>}
+        {last > 0 && <button type="button" className="btn" onClick={() => printOut('pairs')}><Printer size={16} aria-hidden />{t('Print pairings')}</button>}
+        {last > 0 && <button type="button" className="btn" onClick={() => printOut('table')}><Printer size={16} aria-hidden />{t('Print standings')}</button>}
         {canEdit && swiss && !done && <button type="button" className="btn" onClick={() => setOpen('add')}><UserPlus size={16} aria-hidden />{t('Add a player')}</button>}
         {canPair && <button type="button" className="btn primary" onClick={() => setOpen('pair')}><Shuffle size={16} aria-hidden />{t('Pair round {n}', { n: last + 1 })}</button>}
       </div>
       {last > 0 && <div className="btns rounds" role="group" aria-label={t('Round')}>{tour.pairings.map((_, i) =>
         <button type="button" key={i} className={`btn ${round === i + 1 ? 'on' : ''}`} aria-pressed={round === i + 1} onClick={() => setShown(i + 1)}>{t('Round {n}', { n: i + 1 })}</button>)}</div>}
       <div className="halves">
-        <Panel title={r ? t('Round {n} of {all}', { n: round, all: tour.rounds }) : t('Pairings')} action={canEdit && r && !started(round) && <span className="tools">
+        <Panel className="pairs" title={r ? t('Round {n} of {all}', { n: round, all: tour.rounds }) : t('Pairings')} action={canEdit && r && !started(round) && <span className="tools">
           <button type="button" className="link small" onClick={() => setOpen('change')}><Pencil size={14} aria-hidden /> {t('Change')}</button>
           {swiss && round === last && <button type="button" className="link small" onClick={() => void undo()}><Undo2 size={14} aria-hidden /> {t('Take back')}</button>}</span>}>
           {!r ? <p className="empty">{swiss ? tn(tour.players.length, 'One player so far.', '{n} players. Pair the first round when everybody is here.') : t('No rounds.')}</p> : <>
@@ -102,17 +110,17 @@ export function TournamentView({ event, tour }: { event: ClubEvent; tour: Tourna
             <div className="small muted aside">
               {r.bye && <p>{swiss ? t('Bye, a point without playing: {name}', { name: name(r.bye) }) : t('Not playing this round: {name}', { name: name(r.bye) })}</p>}
               {r.sit.filter(s => !tour.players.find(p => p.id === s.id)?.out).map(s => <p key={s.id}>{t(s.half ? 'Away, half a point: {name}' : 'Away: {name}', { name: name(s.id) })}</p>)}
-              {canEdit && <p>{missing ? tn(missing, 'One result to enter.', '{n} results to enter.') : done ? t('Every result is in. The tournament is over.') : round === last && swiss ? t('Every result is in. You can pair the next round.') : ''}
+              {canEdit && <p className="noprint">{missing ? tn(missing, 'One result to enter.', '{n} results to enter.') : done ? t('Every result is in. The tournament is over.') : round === last && swiss ? t('Every result is in. You can pair the next round.') : ''}
                 {' '}{t('+ – − is a win by forfeit: it does not count for the rating, and the two may be paired again.')}</p>}
             </div></>}
         </Panel>
-        <Panel title={done ? t('Final standings') : t('Standings')}>
+        <Panel className="table" title={done ? t('Final standings') : t('Standings')}>
           <div className="scroll"><table>
             <thead><tr><th className="right">#</th><th>{t('Member')}</th><th className="right">{t('Points')}</th>
               {(swiss ? [['Bh-1', 'Buchholz without the lowest: the points of the opponents, leaving out the weakest'], ['Bh', 'Buchholz: the points of all the opponents'], ['SB', 'Sonneborn-Berger: the points of the opponents beaten, and half of those drawn']] as const
                 : [['SB', 'Sonneborn-Berger: the points of the opponents beaten, and half of those drawn'], ['W', 'Games won']] as const)
                 .map(([h, title]) => <th key={h} className="right" title={t(title)}><abbr>{h}</abbr></th>)}
-              {canEdit && swiss && !done && <th />}</tr></thead>
+              {canEdit && swiss && !done && <th className="noprint" />}</tr></thead>
             <tbody>{table.map(row => {
               const e = tour.players.find(p => p.id === row.id)!;
               return <tr key={row.id} className={e.out ? 'gone' : ''}>
@@ -120,7 +128,7 @@ export function TournamentView({ event, tour }: { event: ClubEvent; tour: Tourna
                 <td><PlayerLink id={row.id} />{e.out && <span className="tag grey" style={{ marginLeft: '.4rem' }}>{t('Withdrew')}</span>}</td>
                 <td className="right num"><strong>{half(row.points)}</strong></td>
                 {row.breaks.map((b, i) => <td key={i} className="right num">{half(b)}</td>)}
-                {canEdit && swiss && !done && <td className="right"><button type="button" className="icon" aria-label={e.out ? t('Bring back') : t('Withdraw')} title={e.out ? t('Bring back') : t('Withdraw')} onClick={() => void withdraw(e)}>{e.out ? <UserPlus size={16} /> : <UserMinus size={16} />}</button></td>}
+                {canEdit && swiss && !done && <td className="right noprint"><button type="button" className="icon" aria-label={e.out ? t('Bring back') : t('Withdraw')} title={e.out ? t('Bring back') : t('Withdraw')} onClick={() => void withdraw(e)}>{e.out ? <UserPlus size={16} /> : <UserMinus size={16} />}</button></td>}
               </tr>;
             })}</tbody>
           </table></div>

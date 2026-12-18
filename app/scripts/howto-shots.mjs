@@ -50,7 +50,7 @@ export const SHOTS = {
   },
   tournament: {
     go: async p => { await p.goto('/event?id=demo-cup'); await p.locator('table.boards tbody tr').nth(3).waitFor(); },
-    marks: (p, L) => [null, p.locator('.rounds'), p.locator('select.mark:not(.set)').first(), null, panel(p, L('Standings')).locator('h2'), btn(p, L('Withdraw')), btn(p, L('Print'))],
+    marks: (p, L) => [null, p.locator('.rounds'), p.locator('select.mark:not(.set)').first(), null, panel(p, L('Standings')).locator('h2'), btn(p, L('Withdraw')), btn(p, L('Print pairings'))],
   },
   games: {
     go: async p => { await p.goto('/games'); await p.locator('tbody tr').nth(8).waitFor(); },

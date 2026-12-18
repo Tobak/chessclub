@@ -131,7 +131,7 @@ export const TOPICS: Topic[] = [
       { el: 'Στο ελβετικό, όταν μπουν όλα τα αποτελέσματα, πατήστε το κουμπί για τον επόμενο γύρο. Σημειώστε όσους λείπουν. Πριν μπει αποτέλεσμα, μπορείτε να κάνετε [[Change]] τα ζευγάρια ή να πάρετε πίσω τον γύρο.', en: 'In a Swiss, once every result is in, press the button for the next round. Mark anybody who is away. Before the first result you can [[Change]] the pairings, or take the round back.' },
       { el: 'Η κατάταξη, με Buchholz και Sonneborn-Berger για τις ισοβαθμίες.', en: 'The standings, with Buchholz and Sonneborn-Berger to break ties.' },
       { el: 'Το εικονίδιο [[Withdraw]] σταματά να ζευγαρώνεται ένας παίκτης. Όσα έπαιξε μένουν.', en: 'The [[Withdraw]] icon stops a player being paired. What they played stays.' },
-      { el: 'Με την [[Print]] τυπώνετε τα ζευγάρια για τον πίνακα ανακοινώσεων.', en: '[[Print]] prints the pairings for the notice board.' },
+      { el: 'Με την [[Print pairings]] τυπώνετε τα ζευγάρια του γύρου που βλέπετε, για τις σκακιέρες και τον πίνακα ανακοινώσεων. Με την [[Print standings]] τυπώνετε μόνο την κατάταξη.', en: '[[Print pairings]] prints the pairings of the round you are looking at, for the boards and the notice board. [[Print standings]] prints the standings alone.' },
     ],
   },
   {

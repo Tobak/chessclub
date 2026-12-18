@@ -278,6 +278,9 @@ abbr { text-decoration: none; cursor: help; }
   .noprint, .rounds, .tools, .tour select.mark:not(.set) { display: none !important; }
   .tour .halves { grid-template-columns: minmax(0, 1fr); }
   select.mark { border: 0; background: none; appearance: none; }
+  /* Print pairings / Print standings: the event's name and date, and only that panel. */
+  html[data-print] :has(> .tour) > :not(.tour, .head, .meta) { display: none !important; }
+  html[data-print=pairs] .tour .panel.table, html[data-print=table] .tour .panel.pairs { display: none !important; }
 }
 @media (max-width: 600px) {
   table.boards th, table.boards td { padding-left: .35rem; padding-right: .35rem; }

@@ -48,7 +48,7 @@ export default function EventPage() {
           {plays && !tour && <button type="button" className={`btn ${e.kind === 'Tournament' ? 'primary' : ''}`} onClick={() => setOpen('tour')}><Swords size={16} aria-hidden />{t('Pairings')}</button>}
           {plays && !tour && <button type="button" className={`btn ${e.kind === 'Tournament' ? '' : 'primary'}`} onClick={() => setOpen('game')}><Plus size={16} aria-hidden />{t('Result')}</button>}</>}
       </div>
-      <p className="muted" style={{ marginBottom: '1rem' }}>{[say(e.kind), fullDate(e.date), e.time, e.place, e.fee > 0 && money(e.fee, org.currency), e.open ? t('on the public page') : t('not on the public page')].filter(Boolean).join(', ')}</p>
+      <p className="muted meta" style={{ marginBottom: '1rem' }}>{[say(e.kind), fullDate(e.date), e.time, e.place, e.fee > 0 && money(e.fee, org.currency), e.open ? t('on the public page') : t('not on the public page')].filter(Boolean).join(', ')}</p>
       {e.notes && <p className="pre" style={{ marginBottom: '1rem' }}>{e.notes}</p>}
       {signups && canEdit && <Requests event={e} />}
       {signups && <div style={{ marginBottom: '1rem' }}><Panel title={t('Who is coming')} action={<span className={`small ${places && people.length > places ? 'bad' : 'muted'}`}>{places ? t('{n} of {all} places taken', { n: people.length, all: places }) : tn(people.length, 'One person', '{n} people')}</span>}>
