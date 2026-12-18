@@ -1,0 +1,16 @@
+{
+  "kinds": {
+    "chess": { "name": "Chess club", "modules": ["games"] },
+    "cultural": { "name": "Cultural association", "modules": ["attendance", "signups"] },
+    "martial": { "name": "Martial arts school", "modules": ["grades", "attendance"] },
+    "band": { "name": "Band or choir", "modules": ["attendance"] },
+    "hiking": { "name": "Hiking club", "modules": ["signups"] },
+    "parents": { "name": "Parents’ association", "modules": ["signups"] }
+  },
+  "modules": {
+    "games": "Games, ratings and tournaments",
+    "grades": "Grades and exams",
+    "attendance": "Groups and attendance",
+    "signups": "Sign-ups for events"
+  }
+}

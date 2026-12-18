@@ -12,6 +12,7 @@ import { useAccounts } from '@/lib/hooks';
 import { money } from '@/lib/money';
 import { useRecords } from '@/lib/store';
 import { t, tn, useLang } from '@/lib/i18n';
+import { uses } from '@/lib/kinds';
 
 export default function Overview() {
   useLang();
@@ -56,7 +57,8 @@ export default function Overview() {
       <div className="head">
         <h1>{dayName(day)} {longDate(day)}</h1>
         {canEdit && <>
-          <button type="button" className="btn" onClick={() => setOpen('game')}><Plus size={16} aria-hidden />{t('Result')}</button>
+          {uses(org, 'attendance') && <Link className="btn" href="/attendance">{t('Take the register')}</Link>}
+          {uses(org, 'games') && <button type="button" className="btn" onClick={() => setOpen('game')}><Plus size={16} aria-hidden />{t('Result')}</button>}
           <button type="button" className="btn" onClick={() => setOpen('out')}><Plus size={16} aria-hidden />{t('Expense')}</button>
           <button type="button" className="btn primary" onClick={() => setOpen('in')}><Plus size={16} aria-hidden />{t('Payment')}</button></>}
       </div>
@@ -77,7 +79,7 @@ export default function Overview() {
         <div className="stack">
           <Panel title={t('Coming up')} action={<Link href="/events" className="small">{t('All events')}</Link>}>
             {coming.length ? <ul className="list">{coming.map(e => (
-              <li key={e.id}><div className="grow"><Link href={`/event?id=${e.id}`} prefetch={false}>{e.title}</Link><div className="small muted">{[e.time, e.place].filter(Boolean).join(', ')}</div></div>
+              <li key={e.id}><div className="grow"><Link href={`/event?id=${e.id}`} prefetch={false}>{e.title}</Link><div className="small muted">{[e.time, e.place, uses(org, 'signups') && e.people?.length && (e.places ? t('{n} of {all} places taken', { n: e.people.length, all: e.places }) : tn(e.people.length, 'One person', '{n} people'))].filter(Boolean).join(', ')}</div></div>
                 <span className="small muted">{relative(e.date)}</span></li>
             ))}</ul> : <p className="empty">{t('No events planned.')}</p>}
           </Panel>

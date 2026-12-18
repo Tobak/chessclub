@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { EntryTable, PlayerLink, Standing } from '@/components/bits';
 import { ChargeCancel, ChargeDialog, EntryDialog, EntryView, PlayerDialog, RESULTS } from '@/components/forms';
+import { GradeDialog } from '@/components/modules';
+import { percent, rates } from '@/lib/attendance';
+import { currentGrades, rankName } from '@/lib/grades';
+import { groupsOf, ranksOf, uses } from '@/lib/kinds';
 import { useSession } from '@/components/session';
 import { confirm, LongList, Panel, toast } from '@/components/ui';
 import { erasePerson } from '@/lib/actions';
@@ -14,7 +18,7 @@ import { useQuery } from '@/lib/query';
 import { inOrder } from '@/lib/rating';
 import { useRecords } from '@/lib/store';
 import { mailto, tel } from '@/lib/text';
-import { FEES, type Charge, type Entry } from '@/lib/types';
+import { FEES, type Charge, type Entry, type Grade } from '@/lib/types';
 import { t, useLang } from '@/lib/i18n';
 
 export default function MemberPage() {
@@ -26,6 +30,9 @@ export default function MemberPage() {
   const entries = useRecords('money').list.filter(m => m.playerId === id || m.paidBy === id).sort((a, b) => b.date.localeCompare(a.date));
   const games = useRecords('games').list.filter(g => g.whiteId === id || g.blackId === id).sort((a, b) => inOrder(b, a));
   const items = useRecords('items').list.filter(x => x.lentTo === id);
+  const allGrades = useRecords('grades').list;
+  const sessions = useRecords('attendance').list;
+  const [grading, setGrading] = useState<Grade | 'new' | null>(null);
   const a = useAccounts().get(id);
   const { table, changes } = useRatings();
   const [open, setOpen] = useState<'edit' | 'pay' | 'charge' | null>(null);
@@ -35,6 +42,12 @@ export default function MemberPage() {
   if (!p || !a) return <p className="muted">{ready ? t('This member is not here any more.') : t('Loading…')}</p>;
   const r = table.get(id)!;
   const sum = (n: number) => money(n, org.currency);
+  const [plays, graded, registers] = [uses(org, 'games'), uses(org, 'grades'), uses(org, 'attendance')];
+  const ranks = ranksOf(org);
+  const mine = allGrades.filter(g => g.playerId === id).sort((x, y) => y.date.localeCompare(x.date));
+  const grade = currentGrades(mine).get(id);
+  const groups = groupsOf(org).filter(g => p.groups?.includes(g.id));
+  const came = groups.map(g => ({ g, r: rates(sessions, g.id, new Map([[id, p.joined]]), today()).of.get(id) }));
   const day = today();
   const remind = mailto(p.email, t('Fees, {club}', { club: org.name }),
     t('Hello {name},\n\nOur books show that {sum} is still to be paid. If you have paid already, please tell us.\n\n{club}', { name: p.name, sum: sum(a.owed), club: org.name }));
@@ -59,8 +72,10 @@ export default function MemberPage() {
       </div>
       <dl className="figures num">
         <div><dt>{a.owed < 0 ? t('Paid ahead') : t('Owes')}</dt><dd className={a.overdue > 0 ? 'bad' : ''}>{sum(Math.abs(a.owed))}</dd></div>
-        <div><dt>{t('Rating')}</dt><dd>{r.rating}</dd></div>
-        <div><dt>{t('Won, drawn, lost')}</dt><dd>{r.won} / {r.drawn} / {r.lost}</dd></div>
+        {plays && <div><dt>{t('Rating')}</dt><dd>{r.rating}</dd></div>}
+        {plays && <div><dt>{t('Won, drawn, lost')}</dt><dd>{r.won} / {r.drawn} / {r.lost}</dd></div>}
+        {graded && <div><dt>{t('Grade')}</dt><dd>{grade ? rankName(ranks, grade.rank) : '–'}</dd></div>}
+        {came.map(({ g, r: c }) => <div key={g.id}><dt>{t('Attendance, {group}', { group: g.name })}</dt><dd>{percent(c) === null ? '–' : `${percent(c)}%`}</dd></div>)}
       </dl>
       <div className="cols">
         <div className="stack">
@@ -90,13 +105,20 @@ export default function MemberPage() {
               {p.birthYear && <><dt>{t('Year of birth')}</dt><dd>{p.birthYear}</dd></>}
               <dt>{t('Joined on')}</dt><dd>{longDate(p.joined)}</dd>
               <dt>{t('Fee')}</dt><dd>{org.plans.find(x => x.id === p.planId)?.name ?? t('Pays no regular fee')}</dd>
-              <dt>{t('Public page')}</dt><dd>{p.listed ? t('Name shown') : t('Name not shown')}</dd>
+              {registers && <><dt>{t('Groups')}</dt><dd>{groups.map(g => g.name).join(', ') || t('None')}</dd></>}
+              {plays && <><dt>{t('Public page')}</dt><dd>{p.listed ? t('Name shown') : t('Name not shown')}</dd></>}
               {items.length > 0 && <><dt>{t('Has borrowed')}</dt><dd>{items.map(x => x.name).join(', ')}</dd></>}
             </dl>
             {p.notes && <p className="pre">{p.notes}</p>}
             {isOwner && !p.active && <div><button type="button" className="btn danger" onClick={() => void erase()}><UserX size={16} aria-hidden />{t('Erase personal details')}</button></div>}
           </div></Panel>
-          <Panel title={t('Games')} action={<Link href="/games" className="small">{t('All games')}</Link>}>
+          {graded && <Panel title={t('Grades')} action={canEdit && <button type="button" className="link small" onClick={() => setGrading('new')}>{t('Record a grading')}</button>}>
+            {mine.length ? <ul className="list">{mine.map(g => <li key={g.id}>
+              <div className="grow">{canEdit ? <button type="button" className="link" onClick={() => setGrading(g)}>{rankName(ranks, g.rank) || t('Removed grade')}</button> : rankName(ranks, g.rank)}
+                {g.note && <div className="small muted">{g.note}</div>}</div>
+              <span className="small muted">{longDate(g.date)}</span></li>)}</ul> : <p className="empty">{t('No grade yet')}</p>}
+          </Panel>}
+          {plays && <Panel title={t('Games')} action={<Link href="/games" className="small">{t('All games')}</Link>}>
             {games.length ? <LongList items={games} step={12}>{g => {
               const white = g.whiteId === id;
               const change = changes.get(g.id)?.[white ? 'white' : 'black'];
@@ -108,7 +130,7 @@ export default function MemberPage() {
                 </li>
               );
             }}</LongList> : <p className="empty">{t('No games yet.')}</p>}
-          </Panel>
+          </Panel>}
         </div>
       </div>
       {open === 'edit' && <PlayerDialog player={p} onClose={() => setOpen(null)} />}
@@ -116,6 +138,8 @@ export default function MemberPage() {
       {open === 'charge' && <ChargeDialog start={{ who: [id] }} onClose={() => setOpen(null)} />}
       {entry && <EntryView entry={entry} onClose={() => setEntry(null)} />}
       {charge && <ChargeCancel charge={charge} onClose={() => setCharge(null)} />}
+      {grading === 'new' && <GradeDialog start={{ who: [id], rank: ranks[ranks.findIndex(x => x.id === grade?.rank) + 1]?.id }} onClose={() => setGrading(null)} />}
+      {grading && grading !== 'new' && <GradeDialog grade={grading} onClose={() => setGrading(null)} />}
     </>
   );
 }

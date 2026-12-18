@@ -32,6 +32,18 @@ Easycust uses other ports, so both can run together.
     npm test                         # money, fees, ratings
     npm run test:rules               # security rules, on the running Firestore emulator
 
+## Kinds of club
+
+One app serves chess clubs, cultural associations, martial arts schools, bands and choirs, hiking clubs and
+parents' associations. A club's `kind` gives it its icon (`public/icons/`), its starting fees and groups and the kinds of
+equipment and events it is offered; its `modules` say which features show: games and ratings, grades and exams, groups
+and attendance, sign-ups for events. All of it is in `src/lib/kinds.ts`. A club made before there were kinds has
+neither, and is a chess club with games. Turning a module off hides it and deletes nothing.
+
+Customers do not choose either. The administrator lets a founder in with a kind (and modules, if not the kind's own) and
+changes a club's later, both in the admin panel (`../admin`); `firestore.rules` hold the founder to that kind and keep
+owners from changing it. Settings only shows them. On the local emulators anybody may start any kind of club.
+
 ## How the money works
 
 - Amounts are whole cents everywhere; `src/lib/money.ts` writes them out.

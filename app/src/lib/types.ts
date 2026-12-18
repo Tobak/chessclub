@@ -1,9 +1,14 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { Kind, Module } from './kinds';
 
 export type Role = 'owner' | 'staff' | 'viewer';
 export type Every = 'month' | 'quarter' | 'year';
 /** What a kind of member pays, and how often. Money is always whole cents. */
 export interface Plan { id: string; name: string; cents: number; every: Every }
+/** A class, section or voice of the club: who comes to which sessions. */
+export interface Group { id: string; name: string }
+/** A step of the ladder of grades, such as a belt. */
+export interface Rank { id: string; name: string }
 
 export interface Org {
   id: string;
@@ -13,6 +18,10 @@ export interface Org {
   details: string; // address, tax number: printed on receipts
   dueDays: number; // how long members have to pay a fee
   plans: Plan[];
+  kind?: Kind; // none: a chess club, made before there were kinds (lib/kinds.ts)
+  modules?: Module[]; // none: those of its kind
+  groups?: Group[];
+  ranks?: Rank[]; // lowest first; none: lib/kinds.ts DEFAULT_RANKS
 }
 /** Somebody who runs the club and signs in. The club's members are `Player`s, and never do. */
 export interface Member { id: string; name: string; email: string; role: Role; inviteId?: string }
@@ -38,6 +47,7 @@ export interface Player extends Base {
   listed: boolean; // agreed to have their name on the public page
   notes: string;
   guest?: boolean; // came from outside to play in a tournament
+  groups?: string[]; // ids of the org's groups
 }
 /** Written once, then only cancelled: lib/finance.ts. */
 interface Voidable { void: boolean; voidReason?: string; voidBy?: string; voidById?: string; byId: string; byName: string }
@@ -77,6 +87,7 @@ export interface Item extends Base {
   lentTo: string | null;
   lentOn: string | null;
   notes: string;
+  size?: string; // of a costume, uniform or harness
 }
 export interface ClubEvent extends Base {
   title: string;
@@ -87,6 +98,8 @@ export interface ClubEvent extends Base {
   fee: number; // cents
   open: boolean; // shown on the public page
   notes: string;
+  people?: string[]; // members who signed up
+  places?: number; // how many can come; 0 or none: no limit
 }
 export type Result = '1-0' | '0-1' | '1/2' | '0-0'; // '0-0': neither of them came
 export interface Game extends Base {
@@ -115,6 +128,21 @@ export interface Tournament extends Base {
   pairings: Round[];
 }
 
+/** A member passed a grade. Their grade is the last one they passed: lib/grades.ts. */
+export interface Grade extends Base {
+  playerId: string;
+  rank: string; // a rank id of the org
+  date: string;
+  note: string;
+}
+/** Who came to one session of a group. One a day for each group. */
+export interface Attendance extends Base {
+  groupId: string;
+  date: string;
+  present: string[];
+  note: string;
+}
+
 export interface Collections {
   players: Player;
   charges: Charge;
@@ -123,9 +151,11 @@ export interface Collections {
   events: ClubEvent;
   games: Game;
   tournaments: Tournament;
+  grades: Grade;
+  attendance: Attendance;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments'];
+export const COLLECTIONS: CollectionName[] = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance'];
 
 /** What anybody can read at /club. Kept up to date by components/publish.tsx. */
 export interface PublicClub {
@@ -136,6 +166,7 @@ export interface PublicClub {
   ranking: { name: string; rating: number; games: number }[];
   currency: string;
   tournaments?: PublicTournament[];
+  ranked?: boolean; // the club plays games: show the ranking
 }
 /** A name is null when that player has not agreed to be shown. */
 export interface PublicTournament {
@@ -154,9 +185,7 @@ export const OPENING = 'Opening balance';
 export const MOVE = 'Transfer';
 export const INCOME = [FEES, 'Donation', 'Sponsorship', 'Grant', 'Event takings', OPENING, 'Other income'] as const;
 export const EXPENSES = ['Equipment', 'Rent', 'Federation fees', 'Prizes', 'Travel', 'Coaching', 'Refreshments', 'Printing', 'Bank charges', REFUND, 'Other expense'] as const;
-export const ITEM_KINDS = ['Board', 'Pieces', 'Clock', 'Book', 'Trophy', 'Other'] as const;
 export const CONDITIONS = ['Good', 'Worn', 'Broken'] as const;
-export const EVENT_KINDS = ['Club night', 'Tournament', 'Lesson', 'Team match', 'Other'] as const;
 export const DEFAULT_ORG: Omit<Org, 'id' | 'name' | 'ownerId'> = {
   currency: 'EUR',
   details: '',

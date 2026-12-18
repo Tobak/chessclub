@@ -56,9 +56,25 @@ export const SHOTS = {
     go: async p => { await p.goto('/games'); await p.locator('tbody tr').nth(8).waitFor(); },
     marks: (p, L) => [btn(p, L('New result')), panel(p, L('Ranking')).locator('h2'), panel(p, L('Results')).locator('tbody tr').first().locator('.small.num').nth(1), panel(p, L('Results')).getByRole('button', { name: L('Edit') }).first()],
   },
+  signups: {
+    go: async (p, L) => { await p.goto('/event?id=demo-blitz'); await panel(p, L('Who is coming')).locator('li').nth(3).waitFor(); },
+    marks: (p, L) => [btn(p, L('Edit')), btn(p, L('Sign-ups')), panel(p, L('Who is coming')).locator('h2'), btn(p, L('Charge entry fee'))],
+  },
+  attendance: {
+    go: async p => { await p.goto('/attendance'); await p.locator('.picks.register label').nth(2).waitFor(); },
+    marks: (p, L) => [null, p.getByLabel(L('Group')), p.locator('.picks.register'), btn(p, L('Save attendance')), p.locator('section.panel').nth(1).locator('h2')],
+  },
+  grades: {
+    go: async p => { await p.goto('/grades'); await p.locator('tbody tr').nth(5).waitFor(); },
+    marks: (p, L) => [null, btn(p, L('Record a grading')), btn(p, L('Passed the next')), p.locator('.filters select'), panel(p, L('Latest gradings')).locator('h2')],
+  },
   reports: {
     go: async p => { await p.goto('/reports'); await p.locator('tbody tr').nth(8).waitFor(); },
     marks: (p, L) => [p.locator('.head select'), figure(p, L('Income')), panel(p, L('By month')).locator('h2'), btn(p, L('Print')), btn(p, L('Export'))],
+  },
+  kind: {
+    go: async (p, L) => { await p.goto('/settings'); const box = panel(p, L('Kind of club and features')); await box.locator('.features').waitFor(); await top(p, box); },
+    marks: (p, L) => [panel(p, L('Kind of club and features')).locator('p.row').first(), panel(p, L('Kind of club and features')).locator('.features li').first(), null],
   },
   public: {
     go: async (p, L) => {

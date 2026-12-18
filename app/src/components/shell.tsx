@@ -1,8 +1,8 @@
 'use client';
-import { Banknote, BarChart3, CalendarDays, ChessKnight, CircleHelp, HandCoins, LayoutDashboard, LogOut, Menu, Package, Settings, Users } from 'lucide-react';
+import { Award, Banknote, BarChart3, CalendarDays, ChessKnight, CircleHelp, ClipboardCheck, HandCoins, LayoutDashboard, LogOut, Menu, Package, Settings, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAccounts } from '@/lib/hooks';
 import { useRecords } from '@/lib/store';
 import { matches, phoneMatches } from '@/lib/text';
@@ -11,6 +11,7 @@ import { LangSwitch } from './lang';
 import { Publisher } from './publish';
 import { ConfirmHost, Toasts } from './ui';
 import { t, useLang } from '@/lib/i18n';
+import { iconOf, KINDS, kindOf, uses, type Module } from '@/lib/kinds';
 
 const watchOnline = (f: () => void) => {
   addEventListener('online', f);
@@ -24,23 +25,28 @@ const PARENT: Record<string, string> = { '/member': '/members', '/event': '/even
 export function Shell({ children }: { children: ReactNode }) {
   useLang();
   const { org } = useSession();
+  const icon = iconOf(org);
+  // The tab shows the club's kind too. layout.tsx puts the chess one there; only its address changes.
+  useEffect(() => { document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach(l => { l.href = icon; }); }, [icon]);
   const path = usePathname();
   const [openOn, setOpenOn] = useState<string | null>(null); // the page the phone menu was opened on
   const online = useOnline();
   const late = [...useAccounts().values()].filter(a => a.overdue > 0).length;
   const open = openOn === path;
-  const links = [
-    ['/', 'Overview', LayoutDashboard, 0], ['/members', 'Members', Users, 0], ['/fees', 'Fees', HandCoins, late],
-    ['/money', 'Ledger', Banknote, 0], ['/reports', 'Reports', BarChart3, 0], ['/equipment', 'Equipment', Package, 0],
-    ['/events', 'Events', CalendarDays, 0], ['/games', 'Games and ratings', ChessKnight, 0], ['/settings', 'Settings', Settings, 0], ['/howto', 'How to', CircleHelp, 0],
+  const all = [
+    ['/', 'Overview', LayoutDashboard, 0, null], ['/members', 'Members', Users, 0, null], ['/fees', 'Fees', HandCoins, late, null],
+    ['/money', 'Ledger', Banknote, 0, null], ['/reports', 'Reports', BarChart3, 0, null], ['/equipment', 'Equipment', Package, 0, null],
+    ['/events', 'Events', CalendarDays, 0, null], ['/attendance', 'Attendance', ClipboardCheck, 0, 'attendance'], ['/grades', 'Grades', Award, 0, 'grades'],
+    ['/games', 'Games and ratings', ChessKnight, 0, 'games'], ['/settings', 'Settings', Settings, 0, null], ['/howto', 'How to', CircleHelp, 0, null],
   ] as const;
+  const links = all.filter(([, , , , m]) => !m || uses(org, m as Module));
   const here = PARENT[path] ?? path;
   return (
     <>
       <div className="shell">
         {open && <button type="button" className="scrim" aria-label={t('Close the menu')} onClick={() => setOpenOn(null)} />}
         <nav className={`rail ${open ? 'open' : ''}`} aria-label={t('Main')}>
-          <p className="brand"><img src="/icon.svg" width={32} height={32} alt="" />{t('Chess Club')}</p>
+          <p className="brand"><img src={icon} width={32} height={32} alt="" />{t(KINDS[kindOf(org)].name)}</p>
           <p className="sign">{org.name}</p>
           {links.map(([href, label, Icon, count]) => (
             <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} onClick={() => setOpenOn(null)}>

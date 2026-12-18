@@ -9,19 +9,20 @@ import { fromCents, money, toCents } from '@/lib/money';
 import { START } from '@/lib/rating';
 import { Changes, create, remove, update, useRecords } from '@/lib/store';
 import { matches } from '@/lib/text';
-import { CONDITIONS, EVENT_KINDS, EXPENSES, FEES, INCOME, ITEM_KINDS, MOVE, REFUND, type Charge, type ClubEvent, type Entry, type Game, type Item, type Player, type Purse, type Result } from '@/lib/types';
+import { CONDITIONS, EXPENSES, FEES, INCOME, MOVE, REFUND, type Charge, type ClubEvent, type Entry, type Game, type Item, type Player, type Purse, type Result } from '@/lib/types';
 import { PlayerLink } from './bits';
 import { DateField } from './date';
 import { useSession } from './session';
 import { confirm, Field, Modal, toast, useForm } from './ui';
 import { say, t, tn } from '@/lib/i18n';
+import { groupsOf, KINDS, kindOf, uses, withCurrent } from '@/lib/kinds';
 
-const Buttons = ({ onClose, onDelete, save }: { onClose: () => void; onDelete?: () => void; save: string }) => <>
+export const Buttons = ({ onClose, onDelete, save }: { onClose: () => void; onDelete?: () => void; save: string }) => <>
   {onDelete && <button type="button" className="btn danger left" onClick={onDelete}><Trash2 size={16} aria-hidden />{t('Delete')}</button>}
   <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
   <button className="btn primary">{save}</button>
 </>;
-const Options = ({ of }: { of: readonly string[] }) => <>{of.map(x => <option key={x} value={x}>{say(x)}</option>)}</>;
+export const Options = ({ of }: { of: readonly string[] }) => <>{of.map(x => <option key={x} value={x}>{say(x)}</option>)}</>;
 
 /** Chooses a member. Those who left are offered only where they are already chosen. */
 export function PlayerSelect({ label, value, onChange, required = false, none = t('Choose a member'), except, left = false }: {
@@ -40,15 +41,18 @@ const Amount = ({ label, bind, zero = false }: { label?: string; bind: object; z
 export function PlayerDialog({ player, onClose, onSaved }: { player?: Player; onClose: () => void; onSaved?: (id: string) => void }) {
   const { org } = useSession();
   const { f, put, bind } = useForm(() => {
-    const p = player ?? { name: '', email: '', phone: '', birthYear: null, guardian: '', joined: today(), active: true, planId: org.plans[0]?.id ?? null, startRating: START, listed: false, notes: '' };
-    return { ...p, birthYear: String(p.birthYear ?? ''), startRating: String(p.startRating) };
+    const p = player ?? { name: '', email: '', phone: '', birthYear: null, guardian: '', joined: today(), active: true, planId: org.plans[0]?.id ?? null, startRating: START, listed: false, notes: '', groups: [] };
+    return { ...p, birthYear: String(p.birthYear ?? ''), startRating: String(p.startRating), groups: p.groups ?? [] };
   });
   const child = Number(f.birthYear) > 0 && Number(today().slice(0, 4)) - Number(f.birthYear) <= 18;
+  const games = uses(org, 'games');
+  const groups = uses(org, 'attendance') ? groupsOf(org) : [];
   const save = () => {
     if (!f.name.trim() || !isYmd(f.joined)) return;
     const data = {
       name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), birthYear: Number(f.birthYear) || null, guardian: f.guardian.trim(), joined: f.joined,
       active: f.active, planId: f.planId || null, startRating: Math.round(Number(f.startRating)) || START, listed: f.listed, notes: f.notes,
+      ...(uses(org, 'attendance') || player?.groups ? { groups: f.groups } : {}),
     };
     const id = player ? (update('players', player.id, data), player.id) : create('players', data);
     toast(player ? t('Member saved') : t('Member added'));
@@ -68,10 +72,12 @@ export function PlayerDialog({ player, onClose, onSaved }: { player?: Player; on
       <div className="two">
         <Field label={t('Fee')}><select value={f.planId ?? ''} onChange={e => put({ planId: e.target.value || null })}>
           <option value="">{t('Pays no regular fee')}</option>{org.plans.map(p => <option key={p.id} value={p.id}>{p.name}, {money(p.cents, org.currency)}</option>)}</select></Field>
-        <Field label={t('Rating to start from')}><input type="number" min={100} max={4000} step={1} required {...bind('startRating')} /></Field>
+        {games && <Field label={t('Rating to start from')}><input type="number" min={100} max={4000} step={1} required {...bind('startRating')} /></Field>}
       </div>
-      <label className="row"><input type="checkbox" checked={f.listed} onChange={e => put({ listed: e.target.checked })} /><span className="grow">{t('Show their name and rating on the public page')}</span></label>
-      {child && f.listed && <p className="note">{t('This member is a child. Ask a parent or guardian before showing their name.')}</p>}
+      {groups.length > 0 && <div className="field"><span>{t('Groups')}</span><div className="row">{groups.map(g => <label key={g.id} className="row">
+        <input type="checkbox" checked={f.groups.includes(g.id)} onChange={e => put({ groups: e.target.checked ? [...f.groups, g.id] : f.groups.filter(x => x !== g.id) })} />{g.name}</label>)}</div></div>}
+      {games && <label className="row"><input type="checkbox" checked={f.listed} onChange={e => put({ listed: e.target.checked })} /><span className="grow">{t('Show their name and rating on the public page')}</span></label>}
+      {games && child && f.listed && <p className="note">{t('This member is a child. Ask a parent or guardian before showing their name.')}</p>}
       {player && <label className="row"><input type="checkbox" checked={f.active} onChange={e => put({ active: e.target.checked })} />{t('Is a member now')}</label>}
       <Field label={t('Notes')}><textarea maxLength={5000} {...bind('notes')} /></Field>
     </Modal>
@@ -214,16 +220,19 @@ export function ChargeCancel({ charge, onClose }: { charge: Charge; onClose: () 
 // ── Equipment ────────────────────────────────────────────────────────────
 export function ItemDialog({ item, onClose }: { item?: Item; onClose: () => void }) {
   const { org, me, canEdit } = useSession();
+  const kinds = KINDS[kindOf(org)];
   const { f, put, bind } = useForm(() => {
-    const x = item ?? { name: '', kind: ITEM_KINDS[0] as string, qty: 1, place: '', condition: CONDITIONS[0] as string, boughtOn: today() as string | null, lentTo: null as string | null, notes: '' };
-    return { name: x.name, kind: x.kind, place: x.place, condition: x.condition, boughtOn: x.boughtOn, lentTo: x.lentTo, notes: x.notes, qty: String(x.qty), price: '', party: '', ref: '', purse: 'cash' as Purse, payer: '' };
+    const x = item ?? { name: '', kind: kinds.items[0] as string, qty: 1, place: '', condition: CONDITIONS[0] as string, boughtOn: today() as string | null, lentTo: null as string | null, notes: '', size: '' };
+    return { name: x.name, kind: x.kind, place: x.place, condition: x.condition, boughtOn: x.boughtOn, lentTo: x.lentTo, notes: x.notes, qty: String(x.qty), size: x.size ?? '', price: '', party: '', ref: '', purse: 'cash' as Purse, payer: '' };
   });
+  const sized = kinds.sizes || !!item?.size;
   const [buying, setBuying] = useState(!item);
   const save = () => {
     if (!f.name.trim() || !canEdit) return;
     const data = {
       name: f.name.trim(), kind: f.kind, qty: Math.max(0, Math.round(Number(f.qty)) || 0), place: f.place.trim(), condition: f.condition, boughtOn: f.boughtOn || null,
       lentTo: f.lentTo, lentOn: f.lentTo ? (item && f.lentTo === item.lentTo ? item.lentOn : today()) : null, notes: f.notes,
+      ...(sized ? { size: f.size.trim() } : {}),
     };
     const c = new Changes();
     if (item) c.update('items', item.id, data);
@@ -250,11 +259,12 @@ export function ItemDialog({ item, onClose }: { item?: Item; onClose: () => void
       footer={<Buttons onClose={onClose} onDelete={item && canEdit ? del : undefined} save={t('Save equipment')} />}>
       <Field label={t('What it is')}><input required maxLength={200} {...bind('name')} /></Field>
       <div className="three">
-        <Field label={t('Kind')}><select {...bind('kind')}><Options of={ITEM_KINDS} /></select></Field>
+        <Field label={t('Kind')}><select {...bind('kind')}><Options of={withCurrent(kinds.items, item?.kind)} /></select></Field>
         <Field label={t('How many')}><input type="number" min={0} max={100000} step={1} required {...bind('qty')} /></Field>
         <Field label={t('Condition')}><select {...bind('condition')}><Options of={CONDITIONS} /></select></Field>
       </div>
-      <div className="two">
+      <div className={sized ? 'three' : 'two'}>
+        {sized && <Field label={t('Size')}><input maxLength={40} {...bind('size')} /></Field>}
         <Field label={t('Where it is kept')}><input maxLength={200} {...bind('place')} /></Field>
         <DateField label={t('Bought on')} value={f.boughtOn ?? ''} onChange={d => put({ boughtOn: d || null })} />
       </div>
@@ -278,13 +288,18 @@ export function ItemDialog({ item, onClose }: { item?: Item; onClose: () => void
 export function EventDialog({ event, onClose, onDeleted }: { event?: ClubEvent; onClose: () => void; onDeleted?: () => void }) {
   const { org } = useSession();
   const games = useRecords('games').list;
+  const kinds = KINDS[kindOf(org)].events;
+  const signups = uses(org, 'signups');
   const { f, put, bind } = useForm(() => {
-    const e = event ?? { title: '', kind: EVENT_KINDS[0] as string, date: today(), time: '19:00', place: '', fee: 0, open: true, notes: '' };
-    return { ...e, fee: fromCents(e.fee) };
+    const e = event ?? { title: '', kind: kinds[0] as string, date: today(), time: '19:00', place: '', fee: 0, open: true, notes: '', places: 0 };
+    return { ...e, fee: fromCents(e.fee), places: String(e.places ?? 0) };
   });
   const save = () => {
     if (!isYmd(f.date)) return;
-    const data = { title: f.title.trim() || say(f.kind), kind: f.kind, date: f.date, time: f.time, place: f.place.trim(), fee: toCents(f.fee), open: f.open, notes: f.notes };
+    const data = {
+      title: f.title.trim() || say(f.kind), kind: f.kind, date: f.date, time: f.time, place: f.place.trim(), fee: toCents(f.fee), open: f.open, notes: f.notes,
+      ...(signups ? { places: Math.min(10000, Math.max(0, Math.round(Number(f.places)) || 0)) } : {}),
+    };
     if (event) update('events', event.id, data); else create('events', data);
     toast(event ? t('Event saved') : t('Event added'));
     onClose();
@@ -300,12 +315,13 @@ export function EventDialog({ event, onClose, onDeleted }: { event?: ClubEvent; 
   return (
     <Modal title={event ? t('Edit event') : t('New event')} onClose={onClose} onSubmit={save} footer={<Buttons onClose={onClose} onDelete={event && del} save={t('Save event')} />}>
       <div className="two">
-        <Field label={t('Kind')}><select {...bind('kind')}><Options of={EVENT_KINDS} /></select></Field>
+        <Field label={t('Kind')}><select {...bind('kind')}><Options of={withCurrent(kinds, event?.kind)} /></select></Field>
         <Field label={t('Title')}><input maxLength={300} placeholder={say(f.kind)} {...bind('title')} /></Field>
         <DateField label={t('Date')} required value={f.date} onChange={date => put({ date })} />
         <Field label={t('Starts at')}><input type="time" {...bind('time')} /></Field>
         <Field label={t('Place')}><input maxLength={300} {...bind('place')} /></Field>
         <Amount zero label={t('Entry fee ({currency})', { currency: org.currency })} bind={bind('fee')} />
+        {signups && <Field label={t('Places (0 for no limit)')}><input type="number" min={0} max={10000} step={1} {...bind('places')} /></Field>}
       </div>
       <label className="row"><input type="checkbox" checked={f.open} onChange={e => put({ open: e.target.checked })} />{t('Show it on the public page')}</label>
       <Field label={t('Notes, only for the team')}><textarea maxLength={5000} {...bind('notes')} /></Field>

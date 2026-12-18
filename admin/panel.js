@@ -9,7 +9,18 @@ const p = (s, className = '') => h('p', { className }, s);
 const tick = (name, label, checked = false) => h('label', { className: 'tick' }, h('input', { type: 'checkbox', name, checked }), h('span', {}, label));
 const date = s => (s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never');
 const ROLES = { owner: 'Owner', staff: 'Can edit', viewer: 'Can only look' };
-let state, users = [];
+let state, users = [], K; // K: the kinds of club and their modules (kinds.json)
+
+/** “Cultural association: Groups and attendance, Sign-ups for events” */
+const describe = k => `${K.kinds[k.kind]?.name ?? k.kind}: ${k.modules.map(m => K.modules[m] ?? m).join(', ') || 'no features'}`;
+/** A kind to choose and its features to tick. Choosing a kind ticks its usual features. */
+function kindFields(start = { kind: 'chess', modules: K.kinds.chess.modules }) {
+  const select = h('select', { name: 'kind' }, ...Object.entries(K.kinds).map(([id, k]) => h('option', { value: id, textContent: k.name, selected: id === start.kind })));
+  const ticks = Object.entries(K.modules).map(([id, name]) => tick(`mod_${id}`, name, start.modules.includes(id)));
+  select.onchange = () => { for (const l of ticks) { const i = l.querySelector('input'); i.checked = K.kinds[select.value].modules.includes(i.name.slice(4)); } };
+  return h('div', { className: 'kind' }, h('label', {}, 'Kind of club', select), h('fieldset', {}, h('legend', {}, 'Features'), ...ticks));
+}
+const kindIn = f => ({ kind: f.kind.value, modules: Object.keys(K.modules).filter(m => f[`mod_${m}`].checked) });
 
 async function call(what, body) {
   const r = await fetch(`/api/${what}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -31,6 +42,7 @@ async function run(button, work, where) {
 
 async function open() {
   state = await call('state');
+  K ??= await (await fetch('/kinds.json')).json();
   $('project').textContent = state.local ? 'Local emulators' : `Live: ${state.project}`;
   $('logout').hidden = $('panel').hidden = !state.signedIn;
   $('door').hidden = state.signedIn;
@@ -59,14 +71,18 @@ function row(u) {
   return h('tr', {},
     h('td', {}, h('strong', {}, u.email || u.uid), u.name && h('div', { className: 'muted' }, u.name),
       u.admin && h('div', {}, h('span', { className: 'tag' }, 'Administrator')), u.disabled && h('div', {}, h('span', { className: 'tag bad' }, 'Disabled'))),
-    h('td', {}, ...u.clubs.map(b => h('div', {}, b.name,
-      h('div', { className: 'muted small' }, `${ROLES[b.role] ?? b.role}, ${b.people} ${b.people === 1 ? 'person' : 'people'}`))),
-      !u.clubs.length && h('span', { className: 'muted' }, u.founder ? 'None yet, may create one' : 'None')),
+    h('td', {}, ...u.clubs.map(b => h('div', { className: 'club' }, b.name,
+      h('div', { className: 'muted small' }, `${ROLES[b.role] ?? b.role}, ${b.people} ${b.people === 1 ? 'person' : 'people'}`),
+      h('div', { className: 'small' }, describe(b)))),
+      !u.clubs.length && h('span', { className: 'muted' }, u.founder ? 'None yet, may create one' : 'None'),
+      !u.clubs.length && u.founder && h('div', { className: 'small' }, describe(u.founder))),
     h('td', { className: 'date' }, date(u.created)), h('td', { className: 'date' }, date(u.seen)),
     h('td', {}, h('div', { className: 'acts' },
       !u.admin && !u.disabled && act('Log in as', () => enter(u)),
       u.email && act('Reset password', b => reset(u, b)),
-      !u.clubs.length && quick(u.founder ? 'Don’t allow a club' : 'Allow a club', 'founder', { on: !u.founder }),
+      ...u.clubs.filter(b => b.role === 'owner').map(b => act(u.clubs.length > 1 ? `Kind of ${b.name}` : 'Kind and features', () => setKind(b))),
+      !u.clubs.length && act(u.founder ? 'Change the kind' : 'Allow a club', () => allow(u)),
+      !u.clubs.length && u.founder && quick('Don’t allow a club', 'founder', { on: false }),
       !u.admin && (u.disabled ? quick('Enable', 'disable', { on: false }) : act('Disable', () => disable(u))),
       !u.admin && act('Delete', () => remove(u), 'danger'))));
 }
@@ -86,18 +102,41 @@ function ask({ title, body, yes, danger, work }) {
   $('dialog').showModal();
 }
 function create() {
+  const founder = tick('founder', 'May create their own club, of the kind below. Untick it for somebody who will join a club by invitation.', true);
+  const kind = kindFields();
   ask({
     title: 'Create user', yes: 'Create user',
     body: [
       h('label', {}, 'Email', h('input', { name: 'email', type: 'email', required: true, maxLength: 200, autocomplete: 'off' })),
       h('label', {}, 'Name', h('input', { name: 'person', maxLength: 120, autocomplete: 'off' })),
       h('label', {}, 'Password, at least 8 characters', h('input', { name: 'password', type: 'password', required: true, minLength: 8, autocomplete: 'new-password' })),
-      tick('founder', 'May create their own club. Untick it for somebody who will join a club by invitation.', true),
+      founder,
+      kind,
       p('No message is sent. Give them the password yourself.', 'muted small')],
     work: async f => {
-      await call('create', { email: f.email.value, name: f.person.value, password: f.password.value, founder: f.founder.checked });
+      await call('create', { email: f.email.value, name: f.person.value, password: f.password.value, founder: f.founder.checked, ...kindIn(f) });
       await load();
     },
+  });
+  const box = founder.querySelector('input');
+  box.onchange = () => { kind.hidden = !box.checked; };
+}
+/** The kind a user may start a club of. They cannot choose another, nor change it later: only here. */
+function allow(u) {
+  ask({
+    title: `${u.founder ? 'Change the kind for' : 'Allow a club for'} ${u.email || u.uid}`, yes: u.founder ? 'Save' : 'Allow a club',
+    body: [p('They can create one club, of this kind, with these features. You can change them later here.'), kindFields(u.founder ?? undefined)],
+    work: async f => { await call('founder', { uid: u.uid, on: true, ...kindIn(f) }); await load(); },
+  });
+}
+function setKind(b) {
+  ask({
+    title: `Kind and features of ${b.name}`, yes: 'Save',
+    body: [
+      kindFields(b),
+      p('It changes for everybody in the club at once. Turning a feature off only hides it: nothing is deleted, and turning it on again brings it all back.', 'muted small'),
+      p('A new kind brings its own kinds of equipment and events to choose from. Fees, groups and grades stay as they are: the owner changes those in Settings.', 'muted small')],
+    work: async f => { await call('club', { org: b.org, ...kindIn(f) }); await load(); },
   });
 }
 function enter(u) {

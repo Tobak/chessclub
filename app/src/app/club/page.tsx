@@ -29,16 +29,16 @@ function Club() {
     <div className="public">
       <div className="head"><h1>{club.name}</h1><LangSwitch /></div>
       {club.intro && <p className="pre" style={{ marginBottom: '1.25rem' }}>{club.intro}</p>}
-      <div className="halves">
+      <div className={club.ranked === false ? '' : 'halves'}>
         <Panel title={t('Coming up')}>{events.length ? <ul className="list">{events.map((e, i) => (
           <li key={i}><div className="grow"><strong>{e.title}</strong>
             <div className="small muted">{[`${dayName(e.date)} ${longDate(e.date)}`, e.time, e.place, e.fee > 0 && t('entry {sum}', { sum: money(e.fee, club.currency) })].filter(Boolean).join(', ')}</div></div>
             <span className="tag">{say(e.kind)}</span></li>
         ))}</ul> : <p className="empty">{t('No events planned.')}</p>}</Panel>
-        <Panel title={t('Ranking')}>{club.ranking.length ? <table>
+        {club.ranked !== false && <Panel title={t('Ranking')}>{club.ranking.length ? <table>
           <thead><tr><th>#</th><th>{t('Member')}</th><th className="right">{t('Rating')}</th><th className="right">{t('Games')}</th></tr></thead>
           <tbody>{club.ranking.map((r, i) => <tr key={i}><td className="num muted">{i + 1}</td><td>{r.name}</td><td className="right num"><strong>{r.rating}</strong></td><td className="right num">{r.games}</td></tr>)}</tbody>
-        </table> : <p className="empty">{t('Nobody is listed yet.')}</p>}</Panel>
+        </table> : <p className="empty">{t('Nobody is listed yet.')}</p>}</Panel>}
       </div>
       {(club.tournaments ?? []).map((x, i) => {
         const who = (n: string | null) => n ?? <span className="muted">{t('Name not shown')}</span>;

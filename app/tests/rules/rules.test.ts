@@ -100,6 +100,69 @@ describe('records', () => {
   });
 });
 
+describe('the modules of other kinds of club', () => {
+  test('the owner sets groups and grades, never the kind or the modules; staff neither', async () => {
+    await assertSucceeds(updateDoc(doc(as('olga'), 'orgs/o'), { groups: [{ id: 'g0', name: 'Kids' }], ranks: [{ id: 'r0', name: 'White' }] }));
+    await assertSucceeds(updateDoc(doc(as('olga'), 'orgs/o'), { name: 'Renamed' })); // a club from before kinds stays as it is
+    await assertFails(updateDoc(doc(as('olga'), 'orgs/o'), { kind: 'martial' }));
+    await assertFails(updateDoc(doc(as('olga'), 'orgs/o'), { modules: ['games', 'grades'] }));
+    await assertFails(updateDoc(doc(as('olga'), 'orgs/o'), { groups: 'Kids' }));
+    await assertFails(updateDoc(doc(as('sam'), 'orgs/o'), { groups: [] }));
+    await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'orgs/o'), { kind: 'band', modules: ['attendance'] }));
+    await assertSucceeds(updateDoc(doc(as('olga'), 'orgs/o'), { name: 'Choir' }));
+    await assertFails(updateDoc(doc(as('olga'), 'orgs/o'), { kind: 'chess' }));
+    await assertFails(updateDoc(doc(as('olga'), 'orgs/o'), { modules: ['attendance', 'signups'] }));
+  });
+  test('on the live project a club is of the kind its founder was let in with', async () => {
+    // Away from the emulators' demo- projects: the token says so.
+    const live = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@x.test`, aud: 'chessclub-live' } as never).firestore();
+    await env.withSecurityRulesDisabled(async c => {
+      await setDoc(doc(c.firestore(), 'founders/fay'), { kind: 'cultural' });
+      await setDoc(doc(c.firestore(), 'founders/gus'), {});
+      await setDoc(doc(c.firestore(), 'founders/hal'), { kind: 'martial', modules: ['grades'] });
+    });
+    const found = (uid: string, id: string, extra: object) => {
+      const db = live(uid), b = writeBatch(db);
+      b.set(doc(db, `orgs/${id}`), { ...org, ownerId: uid, ...extra });
+      b.set(doc(db, `orgs/${id}/members/${uid}`), { name: uid, email: '', role: 'owner' });
+      return b.commit();
+    };
+    await assertFails(found('fay', 'f1', { kind: 'martial' }));
+    await assertFails(found('fay', 'f2', {}));
+    await assertFails(found('fay', 'f3', { kind: 'cultural', modules: ['games'] }));
+    await assertSucceeds(found('fay', 'f4', { kind: 'cultural' }));
+    await assertFails(found('gus', 'g1', { kind: 'band' }));
+    await assertSucceeds(found('gus', 'g2', {}));
+    await assertFails(found('hal', 'h1', { kind: 'martial' }));
+    await assertSucceeds(found('hal', 'h2', { kind: 'martial', modules: ['grades'] }));
+    await assertFails(found('ian', 'i1', {})); // not let in at all
+  });
+  test('grades, attendance, groups of a member, sizes and sign-ups', async () => {
+    const db = as('sam');
+    const grade = { playerId: 'p', rank: 'r1', date: '2026-03-01', note: '' };
+    await assertSucceeds(setDoc(doc(db, 'orgs/o/grades/a'), stamped(grade)));
+    await assertFails(setDoc(doc(db, 'orgs/o/grades/b'), stamped({ ...grade, date: 'March' })));
+    await assertFails(setDoc(doc(db, 'orgs/o/grades/c'), stamped({ ...grade, rank: '' })));
+    await assertFails(setDoc(doc(as('vic'), 'orgs/o/grades/d'), stamped(grade)));
+    const session = { groupId: 'g0', date: '2026-03-01', present: ['p'], note: '' };
+    await assertSucceeds(setDoc(doc(db, 'orgs/o/attendance/g0_2026-03-01'), stamped(session)));
+    await assertFails(setDoc(doc(db, 'orgs/o/attendance/x'), stamped({ ...session, present: 'p' })));
+    await assertFails(getDoc(doc(anon(), 'orgs/o/attendance/g0_2026-03-01')));
+    await assertSucceeds(updateDoc(doc(db, 'orgs/o/players/p'), { groups: ['g0'], updatedAt: now() }));
+    await assertFails(updateDoc(doc(db, 'orgs/o/players/p'), { groups: 'g0', updatedAt: now() }));
+    const item = { name: 'Costume', kind: 'Costume', qty: 1, place: '', condition: 'Good', boughtOn: null, entryId: null, lentTo: null, lentOn: null, notes: '' };
+    await assertSucceeds(setDoc(doc(db, 'orgs/o/items/i'), stamped({ ...item, size: 'M' })));
+    await assertFails(setDoc(doc(db, 'orgs/o/items/j'), stamped({ ...item, size: 3 })));
+    const trip = { title: 'Olympus', kind: 'Hike', date: '2026-05-01', time: '', place: '', fee: 1500, open: true, notes: '', people: ['p'], places: 20 };
+    await assertSucceeds(setDoc(doc(db, 'orgs/o/events/t'), stamped(trip)));
+    await assertFails(setDoc(doc(db, 'orgs/o/events/u'), stamped({ ...trip, places: -1 })));
+  });
+  test('staff may say whether the public page shows a ranking', async () => {
+    await assertSucceeds(updateDoc(doc(as('sam'), 'publicClubs/o'), { ranked: false }));
+    await assertFails(updateDoc(doc(as('sam'), 'publicClubs/o'), { ranked: 'no' }));
+  });
+});
+
 describe('the books', () => {
   test('entered under your own name, in whole cents above zero', async () => {
     const db = as('sam');

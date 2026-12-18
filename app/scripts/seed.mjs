@@ -48,15 +48,19 @@ let org = (await read(`users/${uid}`))?.current;
 if (!org) {
   org = 'demoClub0123456789ab';
   const set = (path, data) => writes.push({ update: { name: `${ROOT}/${path}`, fields: packAll(data) } });
+  // Every module is on, so that the guide can show them all. A chess school with levels is a real thing.
   set(`orgs/${org}`, { name: 'Σκακιστικός Όμιλος Δοκιμής', currency: 'EUR', details: 'Οδός Παραδείγματος 1', dueDays: 14, ownerId: uid, plans: [
-    { id: 'adult', name: 'Ενήλικες', cents: 1500, every: 'month' }, { id: 'junior', name: 'Παιδιά', cents: 1000, every: 'month' }] });
+    { id: 'adult', name: 'Ενήλικες', cents: 1500, every: 'month' }, { id: 'junior', name: 'Παιδιά', cents: 1000, every: 'month' }],
+    kind: 'chess', modules: ['games', 'grades', 'attendance', 'signups'],
+    groups: [{ id: 'kids', name: 'Παιδικό τμήμα' }, { id: 'adults', name: 'Τμήμα ενηλίκων' }],
+    ranks: [1, 2, 3, 4, 5].map(n => ({ id: `lv${n}`, name: `Επίπεδο ${n}` })) });
   set(`orgs/${org}/members/${uid}`, { name: account.displayName || 'Demo', email: account.email, role: 'owner' });
   set(`users/${uid}`, { orgs: [org], current: org });
   await send();
 }
 const club = await read(`orgs/${org}`);
 const me = await read(`orgs/${org}/members/${uid}`);
-const COLLECTIONS = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments'];
+const COLLECTIONS = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance'];
 
 if (remove) {
   let n = 0;
@@ -90,9 +94,9 @@ const people = [
 ].map(([name, birthYear, startRating], i) => {
   const child = birthYear > now.getFullYear() - 18;
   const plan = child ? junior : adult;
-  return { plan, rating: startRating, id: put('players', `p${i}`, {
+  return { plan, child, rating: startRating, id: put('players', `p${i}`, {
     name, birthYear, startRating, email: `member${i + 1}@example.com`, phone: `690000000${i}`, guardian: child ? 'Γονέας, 6900000099' : '', joined: day(-400 + i * 20),
-    active: true, planId: plan?.id ?? null, listed: !child, notes: '' }) };
+    active: true, planId: plan?.id ?? null, listed: !child, notes: '', groups: [child ? 'kids' : 'adults'] }) };
 });
 const entry = (id, data) => put('money', id, { text: '', party: '', ref: '', purse: 'cash', playerId: null, paidBy: null, refundedOn: null, ...by, ...data });
 entry('open1', { kind: 'in', cents: 18000, date: day(-120), category: 'Opening balance' });
@@ -124,7 +128,8 @@ const event = (id, title, kind, n, fee = 0) => put('events', id, { title, kind, 
 const autumn = event('autumn', 'Εσωτερικό τουρνουά', 'Tournament', -14, 500);
 event('night', 'Βραδιά σκακιού', 'Club night', 2);
 event('lesson', 'Μάθημα για αρχάριους', 'Lesson', 5);
-event('blitz', 'Τουρνουά blitz', 'Tournament', 16, 300);
+put('events', 'blitz', { title: 'Τουρνουά blitz', kind: 'Tournament', date: day(16), time: '19:00', place: 'Αίθουσα συλλόγου', fee: 300, open: true, notes: '',
+  places: 16, people: [0, 1, 2, 3, 6, 7, 9].map(i => people[i].id) });
 const game = (id, [w, b, result], date, eventId = null) => put('games', id, { whiteId: people[w].id, blackId: people[b].id, result, date, eventId, rated: true });
 [[0, 1, '0-1'], [7, 3, '1-0'], [1, 7, '1/2'], [3, 0, '0-1'], [0, 7, '1-0'], [1, 3, '1-0']].forEach((g, i) => game(`t${i}`, g, day(-14), autumn));
 [[4, 5, '1-0'], [2, 6, '1/2'], [9, 2, '1-0'], [5, 8, '1-0'], [6, 9, '0-1']].forEach((g, i) => game(`g${i}`, g, day(-7 + i)));
@@ -143,6 +148,15 @@ put('tournaments', 'cup', { system: 'swiss', rounds: 5, rated: true, players: en
 rounds.forEach((r, k) => r.forEach(([[w, b], result]) => {
   if (result) put('games', `cup_${k + 1}_${P(w)}_${P(b)}`, { whiteId: P(w), blackId: P(b), result, date: day(-14 + 7 * k), eventId: cup, rated: true, forfeit: false, round: k + 1 });
 }));
+
+// Registers of the last weeks' club nights, and levels passed in the spring.
+const kids = people.filter(p => p.child), adults = people.filter(p => !p.child);
+[-28, -21, -14, -7, 0].forEach((n, k) => {
+  put('attendance', `kids_${day(n)}`, { groupId: 'kids', date: day(n), note: '', present: kids.filter((_, i) => (i + k) % 4 !== 0).map(p => p.id) });
+  if (n < 0) put('attendance', `adults_${day(n)}`, { groupId: 'adults', date: day(n), note: k === 2 ? 'Αργία' : '', present: adults.filter((_, i) => (i * 3 + k) % 5 !== 1).map(p => p.id) });
+});
+[[0, 'lv3', -200], [0, 'lv4', -60], [1, 'lv5', -300], [2, 'lv2', -60], [3, 'lv3', -120], [4, 'lv1', -150], [4, 'lv2', -60], [5, 'lv1', -60], [7, 'lv4', -90], [9, 'lv2', -60]]
+  .forEach(([i, rank, n], k) => put('grades', `gr${k}`, { playerId: people[i].id, rank, date: day(n), note: n === -60 ? 'Εξετάσεις άνοιξης' : '' }));
 
 const count = writes.length;
 await send();

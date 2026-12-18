@@ -5,9 +5,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { auth, db, isLocal } from '@/lib/firebase';
 import { forgetMarks, newId, openOrg } from '@/lib/store';
 import { DEFAULT_ORG, type Member, type Org } from '@/lib/types';
+import { iconOf, KIND_IDS, KINDS, kindOf, startOf, type Kind, type Module } from '@/lib/kinds';
 import { LangSwitch } from './lang';
 import { confirm, ConfirmHost, Field, toast, Toasts } from './ui';
-import { say, t, useLang, type Key } from '@/lib/i18n';
+import { t, useLang, type Key } from '@/lib/i18n';
 
 interface Session { user: User; org: Org; me: Member; members: Member[]; canEdit: boolean; isOwner: boolean }
 const Ctx = createContext<Session | null>(null);
@@ -89,7 +90,7 @@ export function SignIn({ intro, canCreate = isLocal }: { intro?: string; canCrea
     <div className="door">
       <LangSwitch />
       <div className="door-card stack">
-        <div><h1>{t('Chess Club')}</h1><p className="muted">{intro ?? t('Members, money, equipment and games in one place.')}</p></div>
+        <div><h1>{t('Club manager')}</h1><p className="muted">{intro ?? t('Members, fees, money, equipment and events in one place.')}</p></div>
         <form className="stack" onSubmit={e => { e.preventDefault(); void submit(); }}>
           {mode === 'up' && <Field label={t('Your name')}><input required maxLength={120} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></Field>}
           <Field label={t('Email')}><input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
@@ -108,22 +109,27 @@ export function SignIn({ intro, canCreate = isLocal }: { intro?: string; canCrea
   );
 }
 
-/** Signed in, with no club. Only those let in by hand may start one (founders/{uid}, see firestore.rules). */
+/** What the administrator let a founder start: founders/{uid}, made in the admin panel. */
+interface Founder { kind?: Kind; modules?: Module[] }
+
+/** Signed in, with no club. Only those let in by hand may start one, of the kind they were let in with (see firestore.rules). */
 function NoClub({ user }: { user: User }) {
-  const [allowed, setAllowed] = useState<boolean | undefined>(isLocal || undefined);
+  // Local emulators let anybody start any kind of club.
+  const [founder, setFounder] = useState<Founder | null | undefined>(isLocal ? {} : undefined);
   useEffect(() => {
-    if (!isLocal) void getDoc(doc(db, 'founders', user.uid)).then(s => setAllowed(s.exists()), () => setAllowed(false));
+    if (!isLocal) void getDoc(doc(db, 'founders', user.uid)).then(s => setFounder(s.exists() ? (s.data() as Founder) : null), () => setFounder(null));
   }, [user.uid]);
-  if (allowed === undefined) return <p role="status">{t('Opening…')}</p>;
-  if (!allowed) return <h1>{t('This account has no club')}</h1>;
+  if (founder === undefined) return <p role="status">{t('Opening…')}</p>;
+  if (!founder) return <h1>{t('This account has no club')}</h1>;
   return <>
     <div><h1>{t('Name your club')}</h1><p className="muted">{t('It appears on receipts and on the public page. You can change it later.')}</p></div>
-    <NewClub user={user} />
+    <NewClub user={user} founder={founder} />
   </>;
 }
 
-function NewClub({ user }: { user: User }) {
+function NewClub({ user, founder }: { user: User; founder: Founder }) {
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<Kind>(kindOf(founder));
   const [currency, setCurrency] = useState('EUR');
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -131,8 +137,8 @@ function NewClub({ user }: { user: User }) {
     try {
       const id = newId();
       const b = writeBatch(db);
-      b.set(doc(db, 'orgs', id), {
-        ...DEFAULT_ORG, plans: DEFAULT_ORG.plans.map(p => ({ ...p, name: say(p.name) })), name: name.trim(), currency: currency.toUpperCase(), ownerId: user.uid });
+      const modules = isLocal || !founder.modules ? {} : { modules: founder.modules };
+      b.set(doc(db, 'orgs', id), { ...DEFAULT_ORG, ...startOf(kind), ...modules, name: name.trim(), currency: currency.toUpperCase(), ownerId: user.uid });
       b.set(doc(db, 'orgs', id, 'members', user.uid), { name: user.displayName || user.email || t('Owner'), email: user.email ?? '', role: 'owner' });
       await b.commit();
       // After, not with: the app starts reading the club the moment this is written.
@@ -144,6 +150,10 @@ function NewClub({ user }: { user: User }) {
   };
   return (
     <form className="stack" onSubmit={e => { e.preventDefault(); void start(); }}>
+      {isLocal
+        ? <Field label={t('Kind of club')}><select value={kind} onChange={e => setKind(e.target.value as Kind)}>
+          {KIND_IDS.map(k => <option key={k} value={k}>{t(KINDS[k].name)}</option>)}</select></Field>
+        : <p className="row"><img src={iconOf({ kind })} width={32} height={32} alt="" style={{ borderRadius: 6 }} /><strong>{t(KINDS[kind].name)}</strong></p>}
       <Field label={t('Club name')}><input required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></Field>
       <Field label={t('Currency')}><input required pattern="[A-Za-z]{3}" maxLength={3} title={t('Three letters, such as EUR')} value={currency} onChange={e => setCurrency(e.target.value)} /></Field>
       <button className="btn primary" disabled={busy}>{t('Create club')}</button>

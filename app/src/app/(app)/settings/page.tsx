@@ -1,6 +1,6 @@
 'use client';
 import { arrayRemove, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { Trash2 } from 'lucide-react';
+import { ArrowUp, Check, Minus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSession } from '@/components/session';
 import { confirm, Field, Panel, toast, useForm } from '@/components/ui';
@@ -12,18 +12,19 @@ import { newId, orgCollection, orgDoc, report, useRecords } from '@/lib/store';
 import { mailto } from '@/lib/text';
 import { COLLECTIONS, type Every, type Invite, type Org, type PublicClub, type Role } from '@/lib/types';
 import { t, tn, useLang, type Key } from '@/lib/i18n';
+import { groupsOf, iconOf, KINDS, kindOf, MODULE_IDS, MODULES, modulesOf, ranksOf, uses } from '@/lib/kinds';
 
 const ROLES: Record<Role, Key> = { owner: 'Owner', staff: 'Can edit', viewer: 'Can only look' };
 const saveOrg = (data: Partial<Org>, said: Key) => { report(updateDoc(orgDoc(), data)); toast(t(said)); };
 
 export default function Settings() {
   useLang();
-  const { isOwner } = useSession();
+  const { org, isOwner } = useSession();
   return (
     <>
       <div className="head"><h1>{t('Settings')}</h1></div>
       <div className="stack" style={{ maxWidth: 760 }}>
-        {isOwner && <><Club /><Plans /><PublicPage /></>}
+        {isOwner && <><Club /><Plans /><Features /><Groups key={`${uses(org, 'attendance')}${JSON.stringify(groupsOf(org))}`} /><Ranks key={`${uses(org, 'grades')}${JSON.stringify(ranksOf(org))}`} /><PublicPage /></>}
         <Team />
         <Mine />
       </div>
@@ -46,6 +47,75 @@ function Club() {
       </div>
       <Field label={t('Printed under the name on receipts')}><textarea maxLength={1000} placeholder={t('Address, phone, tax number')} {...bind('details')} /></Field>
       <div><button className="btn primary">{t('Save club')}</button></div>
+    </form></Panel>
+  );
+}
+
+/** The kind of club and the modules it uses. */
+/** What kind of club this is and what it uses. Only the administrator changes them (the admin panel, and firestore.rules). */
+function Features() {
+  const { org } = useSession();
+  const on = modulesOf(org);
+  return (
+    <Panel title={t('Kind of club and features')}><div className="body stack">
+      <p className="row"><img src={iconOf(org)} width={40} height={40} alt="" style={{ borderRadius: 8 }} /><strong>{t(KINDS[kindOf(org)].name)}</strong></p>
+      <ul className="features">{MODULE_IDS.map(m => <li key={m} className={on.includes(m) ? '' : 'off'}>
+        {on.includes(m) ? <Check size={18} aria-hidden /> : <Minus size={18} aria-hidden />}
+        <span>{t(MODULES[m].name)} <span className="muted">{on.includes(m) ? t('On') : t('Off')}</span>
+          <span className="small muted" style={{ display: 'block' }}>{t(MODULES[m].about)}</span></span></li>)}</ul>
+      <p className="muted small">{t('They come with your subscription. To change them, write to us: nothing is deleted when a feature is turned off.')}</p>
+    </div></Panel>
+  );
+}
+
+/** Classes, sections or voices. A member can be in several. */
+function Groups() {
+  const { org } = useSession();
+  const players = useRecords('players').list;
+  const [rows, setRows] = useState(() => groupsOf(org));
+  if (!uses(org, 'attendance')) return null;
+  const drop = (i: number) => {
+    const n = players.filter(p => p.groups?.includes(rows[i].id)).length;
+    if (n) toast(tn(n, 'One member is in “{name}”. Take them out of it first.', '{n} members are in “{name}”. Take them out of it first.', { name: rows[i].name }), 'bad');
+    else setRows(rows.filter((_, j) => j !== i));
+  };
+  const save = () => saveOrg({ groups: rows.map(r => ({ id: r.id, name: r.name.trim() })) }, 'Groups saved');
+  return (
+    <Panel title={t('Groups')}><form className="body stack" onSubmit={e => { e.preventDefault(); save(); }}>
+      <p className="muted small">{t('Classes, sections or voices. Each has its own attendance register; a member can be in several.')}</p>
+      {rows.map((r, i) => <div className="row" key={r.id} style={{ flexWrap: 'nowrap' }}>
+        <input required maxLength={60} aria-label={t('Name of group {n}', { n: i + 1 })} value={r.name} onChange={e => setRows(rows.map((x, j) => (i === j ? { ...x, name: e.target.value } : x)))} />
+        <button type="button" className="icon" aria-label={t('Remove {name}', { name: r.name })} onClick={() => drop(i)}><Trash2 size={16} /></button></div>)}
+      {!rows.length && <p className="muted">{t('No groups yet.')}</p>}
+      <div className="row">{rows.length < 50 && <button type="button" className="btn" onClick={() => setRows([...rows, { id: newId(), name: '' }])}>{t('Add a group')}</button>}
+        <button className="btn primary">{t('Save groups')}</button></div>
+    </form></Panel>
+  );
+}
+
+/** The ladder of grades, lowest first. */
+function Ranks() {
+  const { org } = useSession();
+  const grades = useRecords('grades').list;
+  const [rows, setRows] = useState(() => ranksOf(org));
+  if (!uses(org, 'grades')) return null;
+  const drop = (i: number) => {
+    const n = grades.filter(g => g.rank === rows[i].id).length;
+    if (n) toast(tn(n, 'One grading gave “{name}”. It has to stay.', '{n} gradings gave “{name}”. It has to stay.', { name: rows[i].name }), 'bad');
+    else setRows(rows.filter((_, j) => j !== i));
+  };
+  const up = (i: number) => { const next = [...rows]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setRows(next); };
+  const save = () => saveOrg({ ranks: rows.map(r => ({ id: r.id, name: r.name.trim() })) }, 'Grades saved');
+  return (
+    <Panel title={t('Grades')}><form className="body stack" onSubmit={e => { e.preventDefault(); save(); }}>
+      <p className="muted small">{t('Belts or levels, from the first to the highest. Rename them to match your style.')}</p>
+      {rows.map((r, i) => <div className="row" key={r.id} style={{ flexWrap: 'nowrap' }}>
+        <span className="muted small num" style={{ width: '1.5rem' }}>{i + 1}</span>
+        <input required maxLength={60} aria-label={t('Name of grade {n}', { n: i + 1 })} value={r.name} onChange={e => setRows(rows.map((x, j) => (i === j ? { ...x, name: e.target.value } : x)))} />
+        <button type="button" className="icon" disabled={i === 0} aria-label={t('Move {name} up', { name: r.name })} onClick={() => up(i)}><ArrowUp size={16} /></button>
+        <button type="button" className="icon" aria-label={t('Remove {name}', { name: r.name })} onClick={() => drop(i)}><Trash2 size={16} /></button></div>)}
+      <div className="row">{rows.length < 40 && <button type="button" className="btn" onClick={() => setRows([...rows, { id: newId(), name: '' }])}>{t('Add a grade')}</button>}
+        <button className="btn primary">{t('Save grades')}</button></div>
     </form></Panel>
   );
 }
@@ -100,7 +170,8 @@ function PublicPage() {
   };
   return (
     <Panel title={t('Public page')}><form className="body stack" onSubmit={e => { e.preventDefault(); save(); }}>
-      <p>{t('Members do not sign in. Here they can see coming events and the ranking, with only the names of those who agreed. No payments or contact details appear.')}</p>
+      <p>{uses(org, 'games') ? t('Members do not sign in. Here they can see coming events and the ranking, with only the names of those who agreed. No payments or contact details appear.')
+        : t('Members do not sign in. Here they can see coming events. No names, payments or contact details appear.')}</p>
       <label className="row"><input type="checkbox" checked={page.enabled} onChange={e => setPage({ ...page, enabled: e.target.checked })} />{t('Anyone with the link can open it')}</label>
       <Field label={t('About the club: when you meet, how to join')}><textarea maxLength={2000} value={page.intro} onChange={e => setPage({ ...page, intro: e.target.value })} /></Field>
       {on && <div className="row" style={{ flexWrap: 'nowrap' }}><input readOnly aria-label={t('Link to share')} value={url} onFocus={e => e.target.select()} /><a className="btn" href={url} target="_blank" rel="noreferrer">{t('Open')}</a></div>}
@@ -126,7 +197,7 @@ function Team() {
     setEmail('');
     toast(t('Invitation ready. Send them the link.'));
   };
-  const letter = (i: Invite) => mailto(i.email, t('Join {name} on Chess Club', { name: org.name }),
+  const letter = (i: Invite) => mailto(i.email, t('Join {name}', { name: org.name }),
     t('Hello,\n\nOpen this link to join {name}. Sign in or create an account with {email}. It works for 14 days.\n\n{link}', { name: org.name, email: i.email, link: link(i.id) }));
   const expel = async (id: string, name: string) => {
     if (await confirm({ title: t('Remove {name}?', { name }), text: t('They lose access as soon as their device is online. What they wrote stays.'), yes: t('Remove'), danger: true })) report(deleteDoc(orgDoc('members', id)));

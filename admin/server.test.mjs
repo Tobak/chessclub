@@ -19,9 +19,10 @@ const store = (path, data) => fetch(`${STORE}/${path}`, {
 });
 const there = async path => (await store(path)).status === 200;
 const find = async email => (await call('users')).json.find(u => u.email === email);
-const make = async (name, founder = false) => {
+const fields = async path => (await (await store(path)).json()).fields;
+const make = async (name, founder = false, kind = 'chess') => {
   const email = `${name}@x.test`;
-  assert.equal((await call('create', { email, name, password: 'long-enough', founder })).status, 200);
+  assert.equal((await call('create', { email, name, password: 'long-enough', founder, kind })).status, 200);
   return find(email);
 };
 const club = async (id, owner, staff) => {
@@ -58,15 +59,35 @@ test('only the administrator gets in, and only from this page', async () => {
 });
 test('creates, allows a club, disables, resets', async () => {
   const u = await make('carl', true);
-  assert.equal(u.founder, true);
+  assert.deepEqual(u.founder, { kind: 'chess', modules: ['games'] });
   assert.equal((await call('create', { email: 'carl@x.test', password: 'long-enough' })).json.error, 'There is already an account with that email.');
   await call('founder', { uid: u.uid, on: false });
-  assert.equal((await find(u.email)).founder, false);
+  assert.equal((await find(u.email)).founder, null);
   await call('disable', { uid: u.uid, on: true });
   assert.equal((await find(u.email)).disabled, true);
   assert.equal((await call('enter', { uid: u.uid })).status, 400);
   await call('disable', { uid: u.uid, on: false });
   assert.match((await call('reset', { uid: u.uid })).json.link, /^http/);
+});
+test('sets the kind of club a founder may start, and of a club', async () => {
+  assert.equal((await call('create', { email: 'nokind@x.test', password: 'long-enough', founder: true, kind: 'football' })).status, 400);
+  assert.equal(await find('nokind@x.test'), undefined); // refused before the account was made
+  const dora = await make('dora', true, 'cultural');
+  assert.deepEqual(dora.founder, { kind: 'cultural', modules: ['attendance', 'signups'] });
+  assert.deepEqual(Object.keys(await fields(`founders/${dora.uid}`)), ['kind']); // the kind's own modules are not written
+  await call('founder', { uid: dora.uid, on: true, kind: 'martial', modules: ['attendance', 'grades', 'nonsense'] });
+  assert.deepEqual((await find(dora.email)).founder, { kind: 'martial', modules: ['grades', 'attendance'] });
+
+  const [owen, sue] = [await make('owen'), await make('sue')];
+  await club('three', owen, sue);
+  assert.deepEqual((await find(owen.email)).clubs.map(b => [b.org, b.kind, b.modules]), [['three', 'chess', ['games']]]); // from before kinds
+  assert.equal((await call('club', { org: 'three', kind: 'band', modules: ['attendance'] })).status, 200);
+  const c = await fields('orgs/three');
+  assert.deepEqual([c.kind.stringValue, c.modules.arrayValue.values.map(v => v.stringValue), c.name.stringValue], ['band', ['attendance'], 'Club three']);
+  assert.equal((await fields('publicClubs/three')).ranked.booleanValue, false);
+  assert.ok(await there('orgs/three/players/c')); // nothing deleted
+  assert.equal((await call('club', { org: 'three', kind: 'nope' })).status, 400);
+  assert.equal((await call('club', { org: 'missing', kind: 'band' })).status, 400);
 });
 test('logs in as a user, marked as support', async () => {
   const u = await make('lena');

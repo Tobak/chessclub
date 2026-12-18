@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { Fragment, useEffect } from 'react';
 import { TOPICS, type Both } from '@/lib/howto';
 import { t, useLang, type Key } from '@/lib/i18n';
+import { useSession } from '@/components/session';
+import { uses } from '@/lib/kinds';
 
 /** Text of the guide, with the app's own labels in it: "Press [[Save club]]." */
 function Say({ what }: { what: Both }) {
@@ -12,14 +14,16 @@ function Say({ what }: { what: Both }) {
 
 export default function HowTo() {
   const lang = useLang();
+  const { org } = useSession();
+  const topics = TOPICS.filter(x => !x.module || uses(org, x.module));
   // The page is drawn after signing in, too late for the browser to have found the place by itself.
   useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
   return (
     <>
       <div className="head"><h1>{t('How to')}</h1></div>
       <div className="howto">
-        <nav className="panel" aria-label={t('Topics')}><ul>{TOPICS.map(x => <li key={x.id}><a href={`#${x.id}`}>{x.title[lang]}</a></li>)}</ul></nav>
-        <div className="stack">{TOPICS.map(x => {
+        <nav className="panel" aria-label={t('Topics')}><ul>{topics.map(x => <li key={x.id}><a href={`#${x.id}`}>{x.title[lang]}</a></li>)}</ul></nav>
+        <div className="stack">{topics.map(x => {
           const shot = `/howto/${lang}/${x.id}.webp`;
           return (
             <section className="panel" id={x.id} key={x.id}>

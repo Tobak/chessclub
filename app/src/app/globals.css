@@ -222,6 +222,12 @@ input, select, textarea { text-indent: 2px; }
 .door > .langs button[aria-pressed=true] { background: #fff; color: #1f4435; }
 .gone, .gone .link { color: var(--muted); text-decoration: line-through; }
 .good { color: var(--ok); }
+.features { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.features li { display: flex; gap: .6rem; align-items: flex-start; }
+.features li > svg { flex: none; margin-top: .15rem; color: var(--accent, currentColor); }
+.features li.off > svg { color: var(--muted, currentColor); }
+.picks.register { max-height: none; columns: 2 220px; }
+.picks.register label { break-inside: avoid; }
 .picks { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
 .picks label { display: flex; align-items: center; gap: .6rem; padding: .4rem .7rem; border-bottom: 1px solid var(--line); }
 .picks label:last-child { border-bottom: 0; }

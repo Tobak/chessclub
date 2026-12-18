@@ -8,10 +8,11 @@ import { useRecords } from '@/lib/store';
 import { currentRound, gameId, standings } from '@/lib/tournament';
 import type { PublicClub } from '@/lib/types';
 import { useSession } from './session';
+import { uses } from '@/lib/kinds';
 
-type Shown = Pick<PublicClub, 'name' | 'currency' | 'events' | 'ranking' | 'tournaments'>;
+type Shown = Pick<PublicClub, 'name' | 'currency' | 'events' | 'ranking' | 'tournaments' | 'ranked'>;
 /** Field by field, so that the order the server keeps them in makes no difference. */
-const same = (p: Shown) => JSON.stringify([p.name, p.currency,
+const same = (p: Shown) => JSON.stringify([p.name, p.currency, p.ranked ?? true,
   p.events.map(e => [e.title, e.kind, e.date, e.time, e.place, e.fee]), p.ranking.map(r => [r.name, r.rating, r.games]), JSON.stringify(p.tournaments ?? [])]);
 
 /**
@@ -51,13 +52,14 @@ export function Publisher() {
 
   useEffect(() => {
     if (!page?.enabled || !ready || !canEdit) return;
+    const ranked = uses(org, 'games');
     const next: Shown = {
-      name: org.name, currency: org.currency,
+      name: org.name, currency: org.currency, ranked,
       events: events.list.filter(e => e.open && e.date >= day).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 50)
         .map(({ title, kind, date, time, place, fee }) => ({ title, kind, date, time, place, fee })),
-      ranking: players.list.filter(p => p.listed && p.active).map(p => ({ name: p.name, rating: table.get(p.id)!.rating, games: table.get(p.id)!.games }))
+      ranking: !ranked ? [] : players.list.filter(p => p.listed && p.active).map(p => ({ name: p.name, rating: table.get(p.id)!.rating, games: table.get(p.id)!.games }))
         .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name)).slice(0, 300),
-      tournaments: shownTournaments(),
+      tournaments: ranked ? shownTournaments() : [],
     };
     const text = same(next);
     if (text === same(page) || text === refused.current) return;
@@ -66,6 +68,6 @@ export function Publisher() {
       if (navigator.onLine) updateDoc(doc(db, 'publicClubs', org.id), { ...next }).catch(() => { refused.current = text; });
     }, 3000);
     return () => clearTimeout(timer);
-  }, [page, ready, canEdit, org.id, org.name, org.currency, events.list, players.list, table, day, games.byId, tours.list, events.byId, players.byId]);
+  }, [page, ready, canEdit, org, org.id, org.name, org.currency, events.list, players.list, table, day, games.byId, tours.list, events.byId, players.byId]);
   return null;
 }

@@ -33,15 +33,32 @@ service cloud.firestore {
     match /orgs/{org} {
       allow get: if isMember(org);
       allow create: if signedIn() && mayFound() && validOrg() && request.resource.data.ownerId == uid()
-        && getAfter(memberPath(org)).data.role == 'owner';
+        && getAfter(memberPath(org)).data.role == 'owner' && foundedAs();
+      // The kind and the modules are the administrator's (the admin panel, which these rules do not bind).
       allow update: if isOwner(org) && validOrg()
-        && request.resource.data.ownerId == resource.data.ownerId;
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.get('kind', null) == resource.data.get('kind', null)
+        && request.resource.data.get('modules', null) == resource.data.get('modules', null);
+
+      // A new club is of the kind its founder was let in with (founders/{uid}: kind, and modules if not the kind's
+      // own), chess if none. Local emulators let everybody choose, as they let everybody found.
+      function foundedAs() {
+        let d = request.resource.data;
+        let f = request.auth.token.aud.matches('demo-.*') ? d
+          : get(/databases/$(database)/documents/founders/$(uid())).data;
+        return d.get('kind', 'chess') == f.get('kind', 'chess') && d.get('modules', null) == f.get('modules', null);
+      }
 
       function validOrg() {
         let d = request.resource.data;
         return filled(d.name, 120) && text(d.currency, 3) && text(d.details, 1000)
           && d.dueDays is int && d.dueDays >= 0 && d.dueDays <= 365
-          && d.plans is list && d.plans.size() <= 20;
+          && d.plans is list && d.plans.size() <= 20
+          // The kind of club and what it uses (app/src/lib/kinds.ts). A club from before has none.
+          && (!('kind' in d) || d.kind in ['chess', 'cultural', 'martial', 'band', 'hiking', 'parents'])
+          && (!('modules' in d) || (d.modules is list && d.modules.size() <= 10))
+          && (!('groups' in d) || (d.groups is list && d.groups.size() <= 50))
+          && (!('ranks' in d) || (d.ranks is list && d.ranks.size() <= 40));
       }
 
       match /members/{member} {
@@ -96,7 +113,7 @@ service cloud.firestore {
       // must stamp updatedAt, or the other devices would never hear of it; and a
       // record is deleted by leaving an empty tombstone, for the same reason.
       match /{name}/{id} {
-        function plain() { return name in ['players', 'items', 'events', 'games', 'tournaments']; }
+        function plain() { return name in ['players', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance']; }
         // The books: written once, then only cancelled. Nobody edits or deletes them, not even the owner.
         function books() { return name in ['charges', 'money']; }
 
@@ -144,19 +161,25 @@ service cloud.firestore {
             (name == 'players' && filled(d.name, 200) && text(d.email, 200) && text(d.phone, 60)
               && text(d.guardian, 300) && text(d.notes, 5000) && day(d.joined) && d.active is bool
               && d.listed is bool && d.startRating is int && d.startRating >= 0 && d.startRating <= 4000
-              && (d.birthYear == null || d.birthYear is int) && idOrNull(d.planId) && (!('guest' in d) || d.guest is bool))
+              && (d.birthYear == null || d.birthYear is int) && idOrNull(d.planId) && (!('guest' in d) || d.guest is bool)
+              && (!('groups' in d) || (d.groups is list && d.groups.size() <= 50)))
             || (name == 'items' && filled(d.name, 200) && d.qty is int && d.qty >= 0 && d.qty <= 100000
               && text(d.kind, 40) && text(d.condition, 40) && text(d.place, 200) && text(d.notes, 5000)
-              && idOrNull(d.lentTo) && idOrNull(d.entryId))
+              && idOrNull(d.lentTo) && idOrNull(d.entryId) && (!('size' in d) || text(d.size, 40)))
             || (name == 'events' && filled(d.title, 300) && day(d.date) && text(d.time, 5) && text(d.kind, 40)
-              && text(d.place, 300) && text(d.notes, 5000) && d.open is bool && d.fee is int && d.fee >= 0)
+              && text(d.place, 300) && text(d.notes, 5000) && d.open is bool && d.fee is int && d.fee >= 0
+              && (!('people' in d) || (d.people is list && d.people.size() <= 500))
+              && (!('places' in d) || (d.places is int && d.places >= 0 && d.places <= 10000)))
             || (name == 'games' && filled(d.whiteId, 60) && filled(d.blackId, 60) && d.whiteId != d.blackId
               && d.result in ['1-0', '0-1', '1/2', '0-0'] && day(d.date) && d.rated is bool && idOrNull(d.eventId)
               // Only a forfeit can leave both without a point, and a tournament game says which round it was.
               && (!('forfeit' in d) || d.forfeit is bool) && (d.result != '0-0' || d.get('forfeit', false) == true)
               && (!('round' in d) || (d.round is int && d.round >= 1 && d.round <= 60 && d.eventId != null)))
             || (name == 'tournaments' && d.system in ['swiss', 'robin', 'double'] && d.rounds is int && d.rounds >= 1 && d.rounds <= 60
-              && d.rated is bool && d.players is list && d.players.size() <= 200 && d.pairings is list && d.pairings.size() <= d.rounds));
+              && d.rated is bool && d.players is list && d.players.size() <= 200 && d.pairings is list && d.pairings.size() <= d.rounds)
+            || (name == 'grades' && filled(d.playerId, 60) && filled(d.rank, 60) && day(d.date) && text(d.note, 500))
+            || (name == 'attendance' && filled(d.groupId, 60) && day(d.date) && d.present is list && d.present.size() <= 500
+              && text(d.note, 1000)));
         }
       }
     }
@@ -167,10 +190,11 @@ service cloud.firestore {
       allow get: if isMember(org) || resource.data.enabled == true;
       allow create: if isOwner(org) && validPage();
       allow update: if validPage() && (isOwner(org)
-        || (canEdit(org) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency', 'events', 'ranking', 'tournaments'])));
+        || (canEdit(org) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency', 'events', 'ranking', 'tournaments', 'ranked'])));
       function validPage() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['name', 'enabled', 'intro', 'events', 'ranking', 'currency', 'tournaments'])
+        return d.keys().hasOnly(['name', 'enabled', 'intro', 'events', 'ranking', 'currency', 'tournaments', 'ranked'])
+          && (!('ranked' in d) || d.ranked is bool)
           && (!('tournaments' in d) || (d.tournaments is list && d.tournaments.size() <= 5))
           && filled(d.name, 120) && d.enabled is bool && text(d.intro, 2000) && text(d.currency, 3)
           && d.events is list && d.events.size() <= 50 && d.ranking is list && d.ranking.size() <= 300;

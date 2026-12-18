@@ -57,6 +57,22 @@ const CODES = {
   'auth/user-not-found': 'That account no longer exists. Refresh the list.',
 };
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// The kinds of club and their modules, as in app/src/lib/kinds.ts (a test there checks that both say the same).
+// Only this panel sets them: firestore.rules keep owners from changing either.
+const { kinds: KINDS, modules: MODULES } = JSON.parse(readFileSync(here('kinds.json'), 'utf8'));
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+/** A kind and its modules, checked and in the app's order. */
+function kindOf({ kind, modules }) {
+  if (!Object.hasOwn(KINDS, kind)) throw new Say('Choose a kind of club.');
+  if (!Array.isArray(modules)) return { kind, modules: KINDS[kind].modules };
+  return { kind, modules: Object.keys(MODULES).filter(m => modules.includes(m)) };
+}
+/** founders/{uid}: the kind a founder may start, and the modules only when they are not the kind's own. */
+const founderOf = body => {
+  const { kind, modules } = kindOf(body);
+  return same(modules, KINDS[kind].modules) ? { kind } : { kind, modules };
+};
 const strong = p => { if (typeof p !== 'string' || p.length < 8) throw new Say(CODES['auth/invalid-password']); return p; };
 
 // ── Who is at the screen ─────────────────────────────────────────────────
@@ -96,8 +112,8 @@ async function list() {
     if (!(page = got.pageToken)) break;
   }
   const [orgs, members, founders] = await Promise.all([
-    db.collection('orgs').select('name').get(), db.collectionGroup('members').get(), db.collection('founders').select().get()]);
-  const names = new Map(orgs.docs.map(d => [d.id, d.data().name]));
+    db.collection('orgs').select('name', 'kind', 'modules').get(), db.collectionGroup('members').get(), db.collection('founders').get()]);
+  const clubs = new Map(orgs.docs.map(d => [d.id, d.data()]));
   const inOrg = new Map();
   const of = new Map();
   for (const d of members.docs) {
@@ -105,11 +121,15 @@ async function list() {
     inOrg.set(org, (inOrg.get(org) ?? 0) + 1);
     of.set(d.id, [...(of.get(d.id) ?? []), { org, role: d.data().role }]);
   }
-  const may = new Set(founders.docs.map(d => d.id));
+  // A club or founder from before kinds is chess, with chess's modules: as the app reads them.
+  const kinded = d => { const kind = Object.hasOwn(KINDS, d?.kind) ? d.kind : 'chess'; return { kind, modules: d?.modules ?? KINDS[kind].modules }; };
+  const may = new Map(founders.docs.map(d => [d.id, kinded(d.data())]));
   return accounts.map(u => ({
-    uid: u.uid, email: u.email ?? '', name: u.displayName ?? '', disabled: u.disabled, founder: may.has(u.uid),
+    uid: u.uid, email: u.email ?? '', name: u.displayName ?? '', disabled: u.disabled, founder: may.get(u.uid) ?? null,
     created: u.metadata.creationTime, seen: u.metadata.lastSignInTime ?? null, admin: u.email?.toLowerCase() === ADMIN,
-    clubs: (of.get(u.uid) ?? []).map(b => ({ name: names.get(b.org) ?? '(deleted club)', role: b.role, people: inOrg.get(b.org) })),
+    clubs: (of.get(u.uid) ?? []).map(b => ({
+      org: b.org, name: clubs.get(b.org)?.name ?? '(deleted club)', role: b.role, people: inOrg.get(b.org), ...kinded(clubs.get(b.org)),
+    })),
   })).sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
 }
 /** The account to act on. The administrator's own is never disabled or deleted from here. */
@@ -120,19 +140,33 @@ async function target(uid) {
 }
 
 const ACTIONS = {
-  async create({ email, name, password, founder }) {
+  async create({ email, name, password, founder, kind, modules }) {
+    const allowed = founder === true ? founderOf({ kind, modules }) : null; // checked before the account is made
     const user = await auth.createUser({ email: text(email, 200), displayName: text(name, 120) || undefined, password: strong(password) });
-    if (founder === true) await db.doc(`founders/${user.uid}`).set({});
+    if (allowed) await db.doc(`founders/${user.uid}`).set(allowed);
   },
   async disable({ uid, on }) {
     const user = await target(uid);
     await auth.updateUser(user.uid, { disabled: on === true });
     if (on === true) await auth.revokeRefreshTokens(user.uid);
   },
-  /** Who may start a club: see mayFound() in firestore.rules. */
-  async founder({ uid, on }) {
+  /** Who may start a club, and of which kind: see mayFound() and foundedAs() in firestore.rules. */
+  async founder({ uid, on, kind, modules }) {
     const { uid: id } = await auth.getUser(text(uid, 128));
-    await (on === true ? db.doc(`founders/${id}`).set({}) : db.doc(`founders/${id}`).delete());
+    await (on === true ? db.doc(`founders/${id}`).set(founderOf({ kind, modules })) : db.doc(`founders/${id}`).delete());
+  },
+  /** A club's kind and modules. Nothing is deleted: what a module turned off holds comes back with it. */
+  async club({ org, kind, modules }) {
+    const ref = db.doc(`orgs/${text(org, 128)}`);
+    if (!(await ref.get()).exists) throw new Say('That club no longer exists. Refresh the list.');
+    const set = kindOf({ kind, modules });
+    await ref.update(set);
+    // The public page follows at once, as the app's publish.tsx would the next time somebody opens the club.
+    const page = db.doc(`publicClubs/${ref.id}`);
+    if ((await page.get()).exists) {
+      const games = set.modules.includes('games');
+      await page.update(games ? { ranked: true } : { ranked: false, ranking: [], tournaments: [] });
+    }
   },
   async reset({ uid }) {
     const user = await auth.getUser(text(uid, 128));
@@ -170,7 +204,9 @@ const ACTIONS = {
 };
 
 // ── The server ───────────────────────────────────────────────────────────
-const FILES = { '/': ['index.html', 'text/html'], '/panel.js': ['panel.js', 'text/javascript'], '/panel.css': ['panel.css', 'text/css'] };
+const FILES = {
+  '/': ['index.html', 'text/html'], '/panel.js': ['panel.js', 'text/javascript'], '/panel.css': ['panel.css', 'text/css'], '/kinds.json': ['kinds.json', 'application/json'],
+};
 const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 
 async function bodyOf(q) {
@@ -208,7 +244,7 @@ async function answer(q, r) {
   if (what === 'logout') { sessions.delete(tokenOf(q)); return {}; }
   if (!Object.hasOwn(ACTIONS, what)) throw new Say('Not found.', 404);
   const done = (await ACTIONS[what](body)) ?? {};
-  console.log(`${new Date().toISOString()}  ${what}  ${body.email || body.uid || ''}${'on' in body ? `  ${body.on ? 'on' : 'off'}` : ''}`);
+  console.log(`${new Date().toISOString()}  ${what}  ${body.email || body.uid || body.org || ''}${'on' in body ? `  ${body.on ? 'on' : 'off'}` : ''}${body.kind ? `  ${body.kind}` : ''}`);
   return done;
 }
 

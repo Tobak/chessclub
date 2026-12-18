@@ -3,6 +3,8 @@
    [[Save club]] is a label of the app, by its key in el.ts. It is printed as the
    reader sees it on the button, so renaming a button renames it here too.
    A step's number is the number drawn on the picture (scripts/howto-shots.mjs). */
+import type { Module } from './kinds';
+
 export interface Both { el: string; en: string }
 export interface Topic {
   id: string;
@@ -10,6 +12,8 @@ export interface Topic {
   pages: string[];
   /** Where "Open this page" leads. */
   open?: string;
+  /** Shown only to clubs that use it. */
+  module?: Module;
   title: Both;
   intro: Both;
   steps: Both[];
@@ -96,7 +100,7 @@ export const TOPICS: Topic[] = [
   {
     id: 'equipment', pages: ['equipment'], open: '/equipment',
     title: { el: 'Εξοπλισμός', en: 'Equipment' },
-    intro: { el: 'Σκακιέρες, χρονόμετρα, βιβλία: τι έχετε, πού είναι και ποιος τα έχει δανειστεί.', en: 'Boards, clocks, books: what you have, where it is and who has borrowed it.' },
+    intro: { el: 'Ό,τι έχει ο σύλλογος, από σκακιέρες ως στολές και όργανα: πού είναι και ποιος το έχει δανειστεί.', en: 'What the club owns, from boards to costumes and instruments: where it is and who has borrowed it.' },
     steps: [
       { el: 'Πατήστε [[New equipment]]. Με το [[Record what it cost as an expense]] η αγορά μπαίνει και στο ταμείο, με μια κίνηση.', en: 'Press [[New equipment]]. With [[Record what it cost as an expense]], the purchase goes into the ledger as well, in one step.' },
       { el: 'Όταν δανείζετε κάτι, επιλέξτε το μέλος στο [[Lent to]] μέσα στο αντικείμενο. Εδώ φαίνεται σε ποιον είναι και από πότε.', en: 'When you lend something, choose the member under [[Lent to]] in the item. Here you see who has it and since when.' },
@@ -107,7 +111,7 @@ export const TOPICS: Topic[] = [
   {
     id: 'events', pages: ['events', 'event'], open: '/events',
     title: { el: 'Εκδηλώσεις', en: 'Events' },
-    intro: { el: 'Βραδιές, μαθήματα, τουρνουά και αγώνες, με τις παρτίδες τους.', en: 'Club nights, lessons, tournaments and matches, with their games.' },
+    intro: { el: 'Συναντήσεις, μαθήματα, εκδρομές, παραστάσεις και τουρνουά.', en: 'Meetings, lessons, trips, performances and tournaments.' },
     steps: [
       { el: 'Στις [[Events]] πατήστε [[New event]]. Με το [[Show it on the public page]] τη βλέπουν και όσοι δεν συνδέονται.', en: 'In [[Events]], press [[New event]]. With [[Show it on the public page]], people who do not sign in see it too.' },
       { el: 'Με την [[Edit]] αλλάζετε ημερομηνία, ώρα, τόπο ή τέλος συμμετοχής.', en: '[[Edit]] changes the date, time, place or entry fee.' },
@@ -117,7 +121,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'tournament', pages: [],
+    id: 'tournament', pages: [], module: 'games',
     title: { el: 'Τουρνουά και ζευγάρια', en: 'Tournaments and pairings' },
     intro: { el: 'Ελβετικό σύστημα ή πουλ, με ζευγάρια κατά τους κανόνες της FIDE.', en: 'Swiss or round robin, with pairings by the FIDE rules.' },
     steps: [
@@ -131,7 +135,7 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'games', pages: ['games'], open: '/games',
+    id: 'games', pages: ['games'], open: '/games', module: 'games',
     title: { el: 'Παρτίδες και βαθμολογία', en: 'Games and ratings' },
     intro: { el: 'Η βαθμολογία Elo του συλλόγου βγαίνει από όλες τις παρτίδες, με τη σειρά που παίχτηκαν.', en: 'The club’s Elo rating comes from every game, in the order they were played.' },
     steps: [
@@ -139,6 +143,41 @@ export const TOPICS: Topic[] = [
       { el: 'Η [[Ranking]] των μελών, από τον πιο δυνατό.', en: 'The members’ [[Ranking]], strongest first.' },
       { el: 'Δίπλα σε κάθε όνομα, πόσο ανέβηκε ή κατέβηκε η βαθμολογία του με αυτή την παρτίδα.', en: 'Next to each name, how much that game moved their rating.' },
       { el: 'Με το μολύβι ([[Edit]]) διορθώνετε ένα αποτέλεσμα. Όλες οι βαθμολογίες μετά από αυτό υπολογίζονται ξανά.', en: 'The pencil ([[Edit]]) corrects a result. Every rating after it is worked out again.' },
+    ],
+  },
+  {
+    id: 'signups', pages: [], module: 'signups',
+    title: { el: 'Δηλώσεις συμμετοχής', en: 'Sign-ups' },
+    intro: { el: 'Ποιοι έρχονται σε μια εκδρομή ή παράσταση, και πόσες θέσεις μένουν.', en: 'Who is coming to a trip or performance, and how many places are left.' },
+    steps: [
+      { el: 'Με την [[Edit]] ορίστε τις [[Places (0 for no limit)]].', en: 'With [[Edit]], set the [[Places (0 for no limit)]].' },
+      { el: 'Πατήστε [[Sign-ups]] και τσεκάρετε όσους έρχονται. Αν ξεπεράσουν τις θέσεις, η εφαρμογή σας προειδοποιεί.', en: 'Press [[Sign-ups]] and tick who is coming. If they are more than the places, the app warns you.' },
+      { el: 'Στο [[Who is coming]] φαίνονται τα ονόματα και πόσες θέσεις πιάστηκαν.', en: '[[Who is coming]] lists them, with how many places are taken.' },
+      { el: 'Με το [[Charge entry fee]] χρεώνετε τη συμμετοχή σε όσους δήλωσαν.', en: '[[Charge entry fee]] asks those who signed up for the fee.' },
+    ],
+  },
+  {
+    id: 'attendance', pages: ['attendance'], open: '/attendance', module: 'attendance',
+    title: { el: 'Παρουσίες', en: 'Attendance' },
+    intro: { el: 'Ποιος ήρθε σε κάθε μάθημα, πρόβα ή προπόνηση, για κάθε τμήμα.', en: 'Who came to each class, rehearsal or training, group by group.' },
+    steps: [
+      { el: 'Φτιάξτε τα τμήματα στις [[Settings]], στις [[Groups]]. Βάλτε κάθε μέλος στο τμήμα του με την [[Edit]] στην καρτέλα του.', en: 'Make the groups in [[Settings]], under [[Groups]]. Put each member in theirs with [[Edit]] on their page.' },
+      { el: 'Επιλέξτε τμήμα και ημέρα.', en: 'Choose the group and the day.' },
+      { el: 'Τσεκάρετε όσους ήρθαν. Το [[Everyone came]] τσεκάρει όλους.', en: 'Tick who came. [[Everyone came]] ticks them all.' },
+      { el: 'Πατήστε [[Save attendance]]. Ένα παρουσιολόγιο ανά τμήμα και ημέρα: για να διορθώσετε ένα παλιό, ανοίξτε το από τα [[Registers]].', en: 'Press [[Save attendance]]. There is one register a day for each group: to correct an old one, open it from [[Registers]].' },
+      { el: 'Δίπλα, πόσο συχνά ήρθε το καθένα μέλος στα τελευταία δέκα μαθήματα. Κάτω από το μισό σε κόκκινο.', en: 'Beside it, how often each member came to the last ten sessions. Under half is in red.' },
+    ],
+  },
+  {
+    id: 'grades', pages: ['grades'], open: '/grades', module: 'grades',
+    title: { el: 'Βαθμοί και εξετάσεις', en: 'Grades and exams' },
+    intro: { el: 'Ζώνες ή επίπεδα: ποιος έχει ποιο, και από πότε.', en: 'Belts or levels: who holds which, and since when.' },
+    steps: [
+      { el: 'Ορίστε τις ζώνες ή τα επίπεδα στις [[Settings]], στους [[Grades]], από το πρώτο ως το ανώτερο.', en: 'Set the belts or levels in [[Settings]], under [[Grades]], from the first to the highest.' },
+      { el: 'Μετά από εξετάσεις πατήστε [[Record a grading]]: επιλέξτε βαθμό και ημερομηνία, και τσεκάρετε όσους πέρασαν.', en: 'After an exam, press [[Record a grading]]: choose the grade and the date, and tick who passed.' },
+      { el: 'Το [[Passed the next]] δίπλα σε ένα μέλος καταγράφει τον επόμενο βαθμό μόνο για αυτό.', en: '[[Passed the next]] beside a member records the next grade for them alone.' },
+      { el: 'Δείτε μόνο όσους έχουν έναν βαθμό, π.χ. για να καλέσετε όσους είναι έτοιμοι για εξετάσεις.', en: 'See only those who hold one grade, such as to invite those ready for an exam.' },
+      { el: 'Στις [[Latest gradings]] πατήστε τον βαθμό για να τον διορθώσετε ή να τον διαγράψετε.', en: 'In [[Latest gradings]], press the grade to correct or delete it.' },
     ],
   },
   {
@@ -151,6 +190,16 @@ export const TOPICS: Topic[] = [
       { el: 'Τα ίδια, μήνα με τον μήνα.', en: 'The same, month by month.' },
       { el: 'Με την [[Print]] τυπώνετε την αναφορά.', en: '[[Print]] prints the report.' },
       { el: 'Με την [[Export]] παίρνετε κάθε κίνηση της χρονιάς σε αρχείο για Excel, για τον λογιστή.', en: '[[Export]] saves every entry of the year as a file for Excel, for the accountant.' },
+    ],
+  },
+  {
+    id: 'kind', pages: [], open: '/settings',
+    title: { el: 'Είδος συλλόγου και λειτουργίες', en: 'Kind of club and features' },
+    intro: { el: 'Η ίδια εφαρμογή για σκακιστικούς, πολιτιστικούς, πολεμικών τεχνών, μπάντες και χορωδίες, ορειβατικούς και συλλόγους γονέων.', en: 'One app for chess clubs, cultural associations, martial arts schools, bands and choirs, hiking clubs and parents’ associations.' },
+    steps: [
+      { el: 'Στις Ρυθμίσεις, το [[Kind of club and features]] δείχνει τι είναι ο σύλλογος. Από αυτό εξαρτώνται το εικονίδιο και τα είδη εξοπλισμού και εκδηλώσεων που προτείνονται.', en: 'In Settings, [[Kind of club and features]] shows what your club is. It decides the icon and which kinds of equipment and events are offered.' },
+      { el: 'Οι λειτουργίες με [[On]] είναι ανοιχτές. Το μενού δείχνει μόνο αυτές.', en: 'The features marked [[On]] are turned on. The menu shows only those.' },
+      { el: 'Το είδος και οι λειτουργίες έρχονται με τη συνδρομή σας. Για αλλαγή γράψτε μας: όταν μια λειτουργία κλείνει, τίποτα δεν διαγράφεται.', en: 'The kind and the features come with your subscription. To change them, write to us: nothing is deleted when a feature is turned off.' },
     ],
   },
   {

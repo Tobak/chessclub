@@ -16,7 +16,7 @@ header span { color: #cfdeec; }
 main { padding: 1.5rem; max-width: 1300px; margin: auto; }
 main > .note { margin-bottom: 1rem; }
 
-button, input { font: inherit; color: inherit; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+button, input, select { font: inherit; color: inherit; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 button { cursor: pointer; font-weight: 600; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
@@ -52,4 +52,8 @@ td.date { white-space: nowrap; min-width: 0; }
 dialog { width: min(480px, calc(100vw - 2rem)); border: 0; border-radius: 10px; padding: 1.5rem; background: var(--card); color: var(--fg); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog form, #dialogBody { display: grid; gap: 1rem; }
+fieldset { margin: 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: .4rem; }
+legend { font-weight: 600; padding: 0 .3rem; }
+.kind { display: grid; gap: .75rem; }
+.club + .club { margin-top: .6rem; }
 .end { display: flex; justify-content: end; gap: .5rem; }

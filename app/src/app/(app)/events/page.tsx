@@ -10,6 +10,7 @@ import { money } from '@/lib/money';
 import { useRecords } from '@/lib/store';
 import type { ClubEvent } from '@/lib/types';
 import { say, t, tn, useLang } from '@/lib/i18n';
+import { uses } from '@/lib/kinds';
 
 const order = (a: ClubEvent, b: ClubEvent) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
@@ -21,11 +22,13 @@ export default function Events() {
   const [adding, setAdding] = useState(false);
   const day = today();
   const row = (e: ClubEvent) => {
-    const n = games.filter(g => g.eventId === e.id).length;
+    const n = uses(org, 'games') ? games.filter(g => g.eventId === e.id).length : 0;
+    const people = uses(org, 'signups') ? e.people?.length ?? 0 : 0;
     return (
       <li key={e.id}>
         <div className="grow"><Link href={`/event?id=${e.id}`} prefetch={false}>{e.title}</Link>
-          <div className="small muted">{[`${dayName(e.date)} ${longDate(e.date)}`, e.time, e.place, e.fee > 0 && money(e.fee, org.currency), n > 0 && tn(n, 'one game', '{n} games')].filter(Boolean).join(', ')}</div></div>
+          <div className="small muted">{[`${dayName(e.date)} ${longDate(e.date)}`, e.time, e.place, e.fee > 0 && money(e.fee, org.currency), n > 0 && tn(n, 'one game', '{n} games'),
+            people > 0 && (e.places ? t('{n} of {all} places taken', { n: people, all: e.places }) : tn(people, 'One person', '{n} people'))].filter(Boolean).join(', ')}</div></div>
         <span className="tag">{say(e.kind)}</span>
       </li>
     );

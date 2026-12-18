@@ -11,7 +11,8 @@ import { money } from '@/lib/money';
 import { useQuery } from '@/lib/query';
 import { useRecords } from '@/lib/store';
 import { matches } from '@/lib/text';
-import { ITEM_KINDS, type Entry, type Item } from '@/lib/types';
+import type { Entry, Item } from '@/lib/types';
+import { KINDS, kindOf } from '@/lib/kinds';
 import { say, t, useLang } from '@/lib/i18n';
 
 export default function Equipment() {
@@ -25,13 +26,16 @@ export default function Equipment() {
   const [open, setOpen] = useState<Item | 'new' | null>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [kind, show] = [get('kind'), get('show')];
+  const k = KINDS[kindOf(org)];
+  const kinds = [...k.items, ...new Set(list.map(x => x.kind).filter(x => !(k.items as string[]).includes(x)))];
+  const sized = k.sizes || list.some(x => x.size);
   const cost = (x: Item) => { const m = ledger.get(x.entryId ?? ''); return m && !m.void ? m : undefined; };
   const shown = list.filter(x => (!kind || x.kind === kind) && (!show || (show === 'lent' ? !!x.lentTo : x.condition !== 'Good')) && (!q || matches(q, x.name, x.place, x.notes)))
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   const { n, more } = useMore(shown.length, [q, kind, show].join('|'));
   const save = () => download(`equipment-${today()}.csv`, toCsv([
-    [t('What it is'), t('Kind'), t('How many'), t('Condition'), t('Where it is kept'), t('Lent to'), t('Bought on'), t('Cost')],
-    ...shown.map(x => { const m = cost(x); return [x.name, say(x.kind), x.qty, say(x.condition), x.place, players.get(x.lentTo ?? '')?.name, x.boughtOn, m ? (m.cents / 100).toFixed(2) : '']; }),
+    [t('What it is'), t('Kind'), ...(sized ? [t('Size')] : []), t('How many'), t('Condition'), t('Where it is kept'), t('Lent to'), t('Bought on'), t('Cost')],
+    ...shown.map(x => { const m = cost(x); return [x.name, say(x.kind), ...(sized ? [x.size ?? ''] : []), x.qty, say(x.condition), x.place, players.get(x.lentTo ?? '')?.name, x.boughtOn, m ? (m.cents / 100).toFixed(2) : '']; }),
   ]), 'text/csv');
   return (
     <>
@@ -42,25 +46,25 @@ export default function Equipment() {
       </div>
       <div className="filters">
         <input type="search" placeholder={t('Name or place')} aria-label={t('Search equipment')} value={q} onChange={e => setQ(e.target.value)} />
-        <select aria-label={t('Kind')} value={kind} onChange={e => go({ kind: e.target.value })}><option value="">{t('Any kind')}</option>{ITEM_KINDS.map(k => <option key={k} value={k}>{t(k)}</option>)}</select>
+        <select aria-label={t('Kind')} value={kind} onChange={e => go({ kind: e.target.value })}><option value="">{t('Any kind')}</option>{kinds.map(x => <option key={x} value={x}>{say(x)}</option>)}</select>
         <select aria-label={t('Condition')} value={show} onChange={e => go({ show: e.target.value })}>
           <option value="">{t('Everything')}</option><option value="lent">{t('Lent out')}</option><option value="repair">{t('Worn or broken')}</option></select>
       </div>
       <div className="panel scroll">
         {shown.length ? <table>
-          <thead><tr><th>{t('What it is')}</th><th>{t('Kind')}</th><th className="right">{t('How many')}</th><th>{t('Condition')}</th><th>{t('Where it is kept')}</th><th>{t('Lent to')}</th><th className="right">{t('Cost')}</th></tr></thead>
+          <thead><tr><th>{t('What it is')}</th><th>{t('Kind')}</th>{sized && <th>{t('Size')}</th>}<th className="right">{t('How many')}</th><th>{t('Condition')}</th><th>{t('Where it is kept')}</th><th>{t('Lent to')}</th><th className="right">{t('Cost')}</th></tr></thead>
           <tbody>{shown.slice(0, n).map(x => {
             const m = cost(x);
             return (
               <tr key={x.id}>
-                <td><button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button></td><td>{say(x.kind)}</td><td className="right num">{x.qty}</td>
+                <td><button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button></td><td>{say(x.kind)}</td>{sized && <td>{x.size}</td>}<td className="right num">{x.qty}</td>
                 <td><span className={`tag ${x.condition === 'Good' ? 'green' : x.condition === 'Broken' ? 'red' : 'gold'}`}>{say(x.condition)}</span></td><td>{x.place}</td>
                 <td>{x.lentTo && <><PlayerLink id={x.lentTo} />{x.lentOn && <div className="small muted">{t('since {date}', { date: longDate(x.lentOn) })}</div>}</>}</td>
                 <td className="right num">{m && <button type="button" className="link" onClick={() => setEntry(m)}>{money(m.cents, org.currency)}</button>}</td>
               </tr>
             );
           })}</tbody>
-        </table> : <p className="empty">{!ready ? t('Loading…') : list.length ? t('Nothing matches. Try fewer filters.') : t('No equipment yet. Add boards, clocks and sets, with what they cost if you are buying them now.')}</p>}
+        </table> : <p className="empty">{!ready ? t('Loading…') : list.length ? t('Nothing matches. Try fewer filters.') : t('No equipment yet. Add what the club owns, with what it cost if you are buying it now.')}</p>}
         {more}
       </div>
       {open && <ItemDialog item={open === 'new' ? undefined : open} onClose={() => setOpen(null)} />}
