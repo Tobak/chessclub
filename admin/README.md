@@ -26,6 +26,12 @@ of its own.
 
 - *Log in as* opens the live app, which shows a notice for as long as it lasts. Changes are real, in the user's name.
 - *Allow a club* is the `founders/{uid}` document: without it, an account that signs in online cannot create a club.
+  It holds the kind of club they may start, and the features if they are not the kind's usual ones. They cannot choose
+  another: the security rules refuse it.
+- *Kind and features* changes an owner's club, for everybody in it at once. Turning a feature off only hides it. A new
+  kind does not change the club's fees, groups or grades: the owner does that in Settings.
+- `kinds.json` lists the kinds and features as the app has them (`app/src/lib/kinds.ts`). Change both together: a test
+  in the app checks that they agree.
 - Deleting an owner keeps their club unless the box is ticked. Neither can be undone.
 - Each time the list is loaded it reads one document per club, member and allowed founder, out of the free 50,000 a
   day.
