@@ -190,7 +190,9 @@ function remove(u) {
 // The clubs of one kind write to each other. Authors remove only their own words; the rest is done here.
 let forum = { topics: [], blocked: [] };
 const time = s => (s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-const signed = x => `${x.admin ? 'Administrator (you)' : `${x.by} (${x.email ?? 'account deleted'}), ${x.club}`}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
+/** null from the server: the account is gone. Missing: a server from before emails were looked up; restart it. */
+const account = x => (x.email === undefined ? '' : ` (${x.email ?? 'account deleted'})`);
+const signed = x => `${x.admin ? 'Administrator (you)' : `${x.by}${account(x)}, ${x.club}`}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
 /** What the administrator writes, as clubs see it: signed "Administrator". */
 const message = (rows = 6) => h('label', {}, 'Message, signed “Administrator”', h('textarea', { name: 'text', required: true, maxLength: 5000, rows }));
 const isBlocked = org => forum.blocked.some(b => b.org === org);
