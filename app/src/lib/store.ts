@@ -21,12 +21,14 @@ import type { CollectionName, Collections } from './types';
  *  - nothing is deleted outright: a tombstone replaces it, so other devices hear of it.
  */
 
-interface State<T> { list: T[]; byId: Map<string, T>; ready: boolean }
-const EMPTY: State<never> = { list: [], byId: new Map<string, never>(), ready: false };
+/** `pending`: written here, not yet stamped by the server. */
+interface State<T> { list: T[]; byId: Map<string, T>; ready: boolean; pending: ReadonlySet<string> }
+const EMPTY: State<never> = { list: [], byId: new Map<string, never>(), ready: false, pending: new Set() };
 const OVERLAP_S = 300; // re-read five minutes, in case a write was stamped just before the mark and landed after
 
 class Synced<K extends CollectionName> {
   private docs = new Map<string, Collections[K]>(); // tombstones included
+  private pending = new Set<string>();
   private state: State<Collections[K]> = EMPTY;
   private listeners = new Set<() => void>();
   private unsubscribe: (() => void) | null = null;
@@ -86,17 +88,19 @@ class Synced<K extends CollectionName> {
     if (!this.unsubscribe) return; // not read yet: the cache will have it
     const old = whole ? undefined : this.docs.get(id);
     const now = Timestamp.now();
+    this.pending.add(id);
     this.docs.set(id, (change ? { createdAt: now, ...old, ...change, updatedAt: now, id } : { deleted: true, updatedAt: now, id }) as Collections[K]);
     this.emit();
   }
   private put(d: DocumentSnapshot) {
     // Only the server's own stamps move the mark: this device's clock may run fast, and would skip what others wrote.
     if (!d.metadata.hasPendingWrites) this.seen = Math.max(this.seen, d.data()?.updatedAt?.seconds ?? 0);
+    if (d.metadata.hasPendingWrites) this.pending.add(d.id); else this.pending.delete(d.id);
     this.docs.set(d.id, { ...d.data({ serverTimestamps: 'estimate' }), id: d.id } as Collections[K]);
   }
   private emit() {
     const list = [...this.docs.values()].filter(d => !d.deleted);
-    this.state = { list, byId: new Map(list.map(d => [d.id, d])), ready: true };
+    this.state = { list, byId: new Map(list.map(d => [d.id, d])), ready: true, pending: new Set(this.pending) };
     this.listeners.forEach(fn => fn());
   }
   private saveMark() {

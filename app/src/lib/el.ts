@@ -52,7 +52,7 @@ export const el = {
   'Forgot password': 'Ξέχασα τον κωδικό',
   'Signing in did not work. Try again.': 'Η σύνδεση απέτυχε. Δοκιμάστε ξανά.',
   'Type your email first, then press this again.': 'Γράψτε πρώτα το email σας και πατήστε ξανά.',
-  'If that address has an account, a reset link is on its way.': 'Αν υπάρχει λογαριασμός με αυτή τη διεύθυνση, θα λάβετε σύνδεσμο για νέο κωδικό.',
+  'If that address has an account, a reset link is on its way. If it does not arrive, check the spam folder.': 'Αν υπάρχει λογαριασμός με αυτή τη διεύθυνση, θα λάβετε σύνδεσμο για νέο κωδικό. Αν δεν φτάσει, κοιτάξτε και στον φάκελο ανεπιθύμητης αλληλογραφίας (spam).',
   'That email and password do not match an account.': 'Το email ή ο κωδικός δεν είναι σωστά.',
   'There is already an account with that email. Sign in instead.': 'Υπάρχει ήδη λογαριασμός με αυτό το email. Συνδεθείτε.',
   'Choose a password of at least 8 characters.': 'Διαλέξτε κωδικό με τουλάχιστον 8 χαρακτήρες.',
@@ -195,7 +195,7 @@ export const el = {
   'To pay back: {name}': 'Προς αποζημίωση: {name}', 'To pay back to members': 'Προς αποζημίωση μελών', 'Together': 'Σύνολο', 'Transfers': 'Μεταφορές', 'Member, shop, receipt': 'Μέλος, κατάστημα, απόδειξη', 'Search the ledger': 'Αναζήτηση στο ταμείο',
   'Year': 'Έτος', 'Every year': 'Όλα τα έτη', 'Everything': 'Όλα', 'Any category': 'Κάθε κατηγορία',
   'The ledger is empty. Start with what the club has now: Income, category “Opening balance”, once for cash and once for the bank.': 'Το ταμείο είναι άδειο. Ξεκινήστε με όσα έχει τώρα ο σύλλογος: Έσοδα, κατηγορία «Αρχικό υπόλοιπο», μία φορά για τα μετρητά και μία για την τράπεζα.',
-  'Receipt': 'Απόδειξη', 'Print': 'Εκτύπωση', 'Received from': 'Ελήφθη από', 'Reference': 'Κωδικός', 'Signature': 'Υπογραφή', 'There is no receipt for this.': 'Δεν υπάρχει απόδειξη για αυτό.',
+  'Receipt': 'Απόδειξη', 'Print': 'Εκτύπωση', 'Received from': 'Ελήφθη από', 'Receipt no.': 'Αριθμός απόδειξης', 'Given once it is saved to the server': 'Δίνεται μόλις αποθηκευτεί στον διακομιστή', 'Proof of payment to the club. Not a tax document.': 'Βεβαίωση πληρωμής προς τον σύλλογο. Δεν αποτελεί φορολογικό στοιχείο.', 'Signature': 'Υπογραφή', 'There is no receipt for this.': 'Δεν υπάρχει απόδειξη για αυτό.',
 
   // Reports
   'Year {year}': 'Έτος {year}', 'Left over': 'Υπόλοιπο', 'By month': 'Ανά μήνα', 'Month': 'Μήνας', 'No income this year.': 'Κανένα έσοδο φέτος.', 'No expenses this year.': 'Κανένα έξοδο φέτος.', 'Where the club stands now': 'Η τωρινή εικόνα του συλλόγου',
@@ -347,7 +347,7 @@ export const el = {
   'You see who signed up here, and add them to who is coming. Only those with the link find the page.': 'Εδώ βλέπετε ποιοι δήλωσαν και τους προσθέτετε σε αυτούς που έρχονται. Τη σελίδα τη βρίσκει μόνο όποιος έχει τον σύνδεσμο.',
   'QR code of the sign-up link': 'Κωδικός QR του συνδέσμου δηλώσεων',
   'Send the link to the members, or print the QR code for the notice board: they scan it with the phone’s camera.': 'Στείλτε τον σύνδεσμο στα μέλη ή τυπώστε τον κωδικό QR για τον πίνακα ανακοινώσεων: τον σκανάρουν με την κάμερα του κινητού.',
-  'Print the QR code': 'Εκτύπωση κωδικού QR', 'Open the page': 'Άνοιγμα της σελίδας δηλώσεων', 'Stop the link': 'Κατάργηση συνδέσμου', 'Stop the sign-up link?': 'Κατάργηση του συνδέσμου δηλώσεων;',
+  'Print the QR code': 'Εκτύπωση κωδικού QR', 'Download as PNG': 'Λήψη ως PNG', 'Open the page': 'Άνοιγμα της σελίδας δηλώσεων', 'Stop the link': 'Κατάργηση συνδέσμου', 'Stop the sign-up link?': 'Κατάργηση του συνδέσμου δηλώσεων;',
   'The page and its QR code stop working, and sign-ups not yet added are lost. Who is already coming stays.': 'Η σελίδα και ο κωδικός QR σταματούν να λειτουργούν, και όσες δηλώσεις δεν έχουν προστεθεί χάνονται. Όσοι έρχονται ήδη μένουν.',
   'It could not be saved. Check the connection and try again.': 'Δεν αποθηκεύτηκε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.',
   'Signed up on the page': 'Δηλώσεις από τη σελίδα', 'Add all {n} found': 'Προσθήκη και των {n} που βρέθηκαν', 'Who is {name}?': 'Ποιο μέλος είναι: {name};',

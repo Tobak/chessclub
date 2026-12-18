@@ -83,7 +83,7 @@ export function SignIn({ intro, canCreate = isLocal }: { intro?: string; canCrea
     if (!email) return setError(t('Type your email first, then press this again.'));
     void run(async () => {
       await sendPasswordResetEmail(auth, email).catch(e => { if (e.code !== 'auth/user-not-found') throw e; });
-      toast(t('If that address has an account, a reset link is on its way.'));
+      toast(t('If that address has an account, a reset link is on its way. If it does not arrive, check the spam folder.'));
     });
   };
   return (

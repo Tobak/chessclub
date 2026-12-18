@@ -83,3 +83,16 @@ export function toBill(plan: Plan, players: Player[], charged: { has: (id: strin
   const period = periodOf(plan.every, day);
   return players.filter(p => p.active && p.planId === plan.id && p.joined <= day && !charged.has(chargeId(p.id, plan.id, period)));
 }
+
+/**
+ * Receipt numbers, 1, 2, 3…, in the order the server saved the money that came in. Nothing is stored:
+ * money is never deleted, only cancelled, and a cancelled payment keeps its number, so every device
+ * counts the same and a number never changes once given. What the server has not stamped yet
+ * (`pending`) gets none: offline, this device cannot know what others wrote in the meantime.
+ */
+export function receiptNumbers(entries: Entry[], pending: ReadonlySet<string> = new Set()): Map<string, number> {
+  const stamp = (e: Entry) => (e.createdAt ? e.createdAt.seconds * 1e9 + e.createdAt.nanoseconds : Infinity);
+  const ins = entries.filter(e => e.kind === 'in' && !pending.has(e.id) && e.createdAt)
+    .sort((a, b) => stamp(a) - stamp(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return new Map(ins.map((e, i) => [e.id, i + 1]));
+}

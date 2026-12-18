@@ -1,8 +1,8 @@
 'use client';
-import { Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useSession } from '@/components/session';
-import { QrCode } from '@/components/signup';
+import { downloadQr, QrCode } from '@/components/signup';
 import { fullDate } from '@/lib/dates';
 import { iconOf } from '@/lib/kinds';
 import { money } from '@/lib/money';
@@ -26,6 +26,7 @@ export default function PosterPage() {
       <div className="head noprint">
         <h1>{t('Print the QR code')}</h1>
         <Link className="btn" href={`/event?id=${e.id}`}>{t('Back to the event')}</Link>
+        <button type="button" className="btn" onClick={() => downloadQr(url, e.title)}><Download size={16} aria-hidden />{t('Download as PNG')}</button>
         <button type="button" className="btn primary" onClick={() => print()}><Printer size={16} aria-hidden />{t('Print')}</button>
       </div>
       <article className="poster">

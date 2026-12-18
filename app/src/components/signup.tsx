@@ -1,6 +1,6 @@
 'use client';
 import { collection, doc, getDocs, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { Check, Copy, Link2, Printer, X } from 'lucide-react';
+import { Check, Copy, Download, Link2, Printer, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { confirm, Modal, Panel, toast } from './ui';
@@ -26,6 +26,28 @@ export function QrCode({ text, size = 220, label }: { text: string; size?: numbe
       <rect width={code.size} height={code.size} fill="#fff" /><path d={code.path} fill="#000" />
     </svg>
   );
+}
+
+/** Saves the QR code as a PNG, large enough to print: drawn from the modules, so it stays sharp. */
+export function downloadQr(text: string, name: string) {
+  const code = qr(text);
+  const unit = Math.max(8, Math.ceil(1200 / code.size));
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = code.size * unit;
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#000';
+  for (const m of code.path.matchAll(/M(\d+) (\d+)/g)) g.fillRect(+m[1] * unit, +m[2] * unit, unit, unit);
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `QR ${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sign-up'}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
 }
 
 const publicDoc = (link: string) => doc(db, 'publicEvents', link);
@@ -77,6 +99,7 @@ export function LinkDialog({ event, onClose }: { event: ClubEvent; onClose: () =
         <p className="small muted">{t('Send the link to the members, or print the QR code for the notice board: they scan it with the phone’s camera.')}</p>
         <div className="row">
           <Link className="btn primary" href={`/poster?id=${event.id}`}><Printer size={16} aria-hidden />{t('Print the QR code')}</Link>
+          <button type="button" className="btn" onClick={() => downloadQr(url, event.title)}><Download size={16} aria-hidden />{t('Download as PNG')}</button>
           <a className="btn" href={url} target="_blank" rel="noopener">{t('Open the page')}</a>
           <button type="button" className="btn danger" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => void stop()}>{t('Stop the link')}</button>
         </div>

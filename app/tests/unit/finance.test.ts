@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { account, chargeId, funds, periodOf, summary, toBill } from '@/lib/finance';
+import { account, chargeId, funds, periodOf, receiptNumbers, summary, toBill } from '@/lib/finance';
 import { toCents } from '@/lib/money';
 import type { Charge, Entry, Plan, Player } from '@/lib/types';
+import { Timestamp } from 'firebase/firestore';
 
 const who = { byId: 'u', byName: 'U', void: false };
 const charge = (id: string, cents: number, due: string, more: Partial<Charge> = {}): Charge =>
@@ -70,5 +71,22 @@ describe('regular fees', () => {
     const charged = new Set([chargeId('a', 'adult', '2026-Q1')]);
     expect(toBill(plan, list, charged, '2026-02-03').map(p => p.id)).toEqual(['b']);
     expect(toBill(plan, list, charged, '2026-04-03').map(p => p.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('receipt numbers', () => {
+  const at = (s: number) => new Timestamp(s, 0);
+  const a = entry('in', 100, { id: 'zz', createdAt: at(20) });
+  const b = entry('in', 100, { id: 'aa', createdAt: at(10) });
+  const cancelled = entry('in', 100, { id: 'cc', createdAt: at(15), void: true });
+  const out = entry('out', 100, { id: 'oo', createdAt: at(12) });
+  const tie = entry('in', 100, { id: 'ab', createdAt: at(20) });
+  test('go in the order the server saved the money that came in, cancelled payments included', () => {
+    const n = receiptNumbers([a, b, cancelled, out, tie]);
+    expect([n.get('aa'), n.get('cc'), n.get('ab'), n.get('zz'), n.get('oo')]).toEqual([1, 2, 3, 4, undefined]);
+  });
+  test('wait for the server before giving a number', () => {
+    const n = receiptNumbers([a, b, entry('in', 100, { id: 'new', createdAt: at(5) })], new Set(['new']));
+    expect([n.get('aa'), n.get('zz'), n.get('new')]).toEqual([1, 2, undefined]);
   });
 });
