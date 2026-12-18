@@ -11,7 +11,7 @@ import { LangSwitch } from './lang';
 import { Publisher } from './publish';
 import { ConfirmHost, Toasts } from './ui';
 import { t, useLang } from '@/lib/i18n';
-import { iconOf, KINDS, kindOf, uses, type Module } from '@/lib/kinds';
+import { iconOf, uses, type Module } from '@/lib/kinds';
 
 const watchOnline = (f: () => void) => {
   addEventListener('online', f);
@@ -46,8 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="shell">
         {open && <button type="button" className="scrim" aria-label={t('Close the menu')} onClick={() => setOpenOn(null)} />}
         <nav className={`rail ${open ? 'open' : ''}`} aria-label={t('Main')}>
-          <p className="brand"><img src={icon} width={32} height={32} alt="" />{t(KINDS[kindOf(org)].name)}</p>
-          <p className="sign">{org.name}</p>
+          <p className="brand"><img src={icon} width={32} height={32} alt="" />{org.name}</p>
           {links.map(([href, label, Icon, count]) => (
             <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} onClick={() => setOpenOn(null)}>
               <Icon size={18} aria-hidden />{t(label)}{count !== 0 && <span className="count" title={t('Members with overdue fees')}>{count}</span>}
