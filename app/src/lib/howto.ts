@@ -157,6 +157,18 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'signuplink', pages: ['signup', 'poster'], module: 'signups',
+    title: { el: 'Δηλώσεις με σύνδεσμο και QR', en: 'Sign-ups by link and QR code' },
+    intro: { el: 'Τα μέλη δηλώνουν μόνα τους από το κινητό, χωρίς λογαριασμό. Εσείς επιβεβαιώνετε.', en: 'Members sign up by themselves from their phone, with no account. You confirm them.' },
+    steps: [
+      { el: 'Στην εκδήλωση πατήστε [[Sign-up link]] και μετά [[Make the link]].', en: 'In the event, press [[Sign-up link]], then [[Make the link]].' },
+      { el: 'Με την [[Copy]] στέλνετε τον σύνδεσμο στα μέλη. Με την [[Print the QR code]] τυπώνετε αφίσα για τον πίνακα ανακοινώσεων.', en: '[[Copy]] the link to send it to members, or [[Print the QR code]] as a poster for the notice board.' },
+      { el: 'Όποιος τον ανοίξει γράφει όνομα και τηλέφωνο. Η σελίδα δείχνει πόσες θέσεις μένουν και κλείνει όταν γεμίσει ή περάσει η μέρα.', en: 'Whoever opens it types their name and phone. The page shows how many places are left, and closes when full or once the day is past.' },
+      { el: 'Οι δηλώσεις εμφανίζονται στην εκδήλωση, στο [[Signed up on the page]]. Η εφαρμογή βρίσκει το μέλος από το τηλέφωνο ή το όνομα· ελέγξτε το και πατήστε [[Add]].', en: 'Sign-ups appear in the event, under [[Signed up on the page]]. The app finds the member by phone or name: check it and press [[Add]].' },
+      { el: 'Με την [[Stop the link]] η σελίδα και ο κωδικός QR σταματούν να λειτουργούν.', en: '[[Stop the link]] makes the page and its QR code stop working.' },
+    ],
+  },
+  {
     id: 'attendance', pages: ['attendance'], open: '/attendance', module: 'attendance',
     title: { el: 'Παρουσίες', en: 'Attendance' },
     intro: { el: 'Ποιος ήρθε σε κάθε μάθημα, πρόβα ή προπόνηση, για κάθε τμήμα.', en: 'Who came to each class, rehearsal or training, group by group.' },

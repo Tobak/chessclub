@@ -226,6 +226,30 @@ input, select, textarea { text-indent: 2px; }
 .features li { display: flex; gap: .6rem; align-items: flex-start; }
 .features li > svg { flex: none; margin-top: .15rem; color: var(--accent, currentColor); }
 .features li.off > svg { color: var(--muted, currentColor); }
+/* The sign-up page of an event, its QR code and the poster to print. */
+.note.ok { background: var(--ok-soft); color: var(--ok); }
+.signup { max-width: 560px; }
+.signup h1 { margin: 1rem 0 .25rem; }
+.signup .panel { margin-top: 1rem; }
+.signup .note { margin-top: 1rem; }
+.poster-club { display: flex; align-items: center; gap: .6rem; margin: 0; font-weight: 700; }
+.poster-club img { border-radius: 8px; }
+.qrbox { display: flex; justify-content: center; }
+.qr { display: block; max-width: 100%; height: auto; }
+.list > li.request { align-items: center; flex-wrap: wrap; gap: .6rem; }
+.list > li.request select { width: auto; max-width: 15rem; }
+.poster { max-width: 18cm; margin: 0 auto; padding: 1.5cm 1cm; text-align: center; background: #fff; color: #000; border: 1px solid var(--line); border-radius: 10px; }
+.poster .poster-club { justify-content: center; font-size: 1.3rem; }
+.poster h2 { margin: .8cm 0 .3cm; font-size: 2.4rem; line-height: 1.15; }
+.poster-when { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.poster-where { margin: .2cm 0 0; font-size: 1.15rem; }
+.poster .qr { margin: .9cm auto .4cm; }
+.poster-call { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.poster-url { margin: .3cm 0 0; font-size: .8rem; color: #444; word-break: break-all; }
+@media print {
+  .poster { border: 0; padding: 0; max-width: none; }
+  @page { margin: 1.5cm; }
+}
 .picks.register { max-height: none; columns: 2 220px; }
 .picks.register label { break-inside: avoid; }
 .picks { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }

@@ -1,5 +1,5 @@
 'use client';
-import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
 import { addDays, today } from '@/lib/dates';
 import { db } from '@/lib/firebase';
@@ -9,6 +9,7 @@ import { currentRound, gameId, standings } from '@/lib/tournament';
 import type { PublicClub } from '@/lib/types';
 import { useSession } from './session';
 import { uses } from '@/lib/kinds';
+import { isLink, publicEventOf } from '@/lib/signup';
 
 type Shown = Pick<PublicClub, 'name' | 'currency' | 'events' | 'ranking' | 'tournaments' | 'ranked'>;
 /** Field by field, so that the order the server keeps them in makes no difference. */
@@ -69,5 +70,33 @@ export function Publisher() {
     }, 3000);
     return () => clearTimeout(timer);
   }, [page, ready, canEdit, org, org.id, org.name, org.currency, events.list, players.list, table, day, games.byId, tours.list, events.byId, players.byId]);
+
+  // The sign-up pages of events (lib/signup.ts): how many places are left, and closed once the day is past.
+  const sent = useRef(new Map<string, string>()); // link → what its page holds, as far as this device knows
+  useEffect(() => {
+    if (!canEdit || !events.ready) return;
+    const linked = events.list.filter(e => isLink(e.link) && e.date >= addDays(day, -7));
+    const timer = setTimeout(() => {
+      for (const e of linked) {
+        const link = e.link!;
+        const want = publicEventOf(org, e, day);
+        const text = flat(want);
+        if (sent.current.get(link) === text || !navigator.onLine) continue;
+        const ref = doc(db, 'publicEvents', link);
+        void (async () => {
+          if (!sent.current.has(link)) {
+            const s = await getDoc(ref).catch(() => null);
+            sent.current.set(link, s?.exists() ? flat(s.data()) : '');
+            if (sent.current.get(link) === text) return;
+          }
+          sent.current.set(link, text); // also when refused: it would only be refused again
+          await setDoc(ref, want).catch(() => undefined);
+        })();
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [canEdit, events.ready, events.list, org, day]);
   return null;
 }
+/** Key by key in order, so that the order the server keeps them in makes no difference. */
+const flat = (o: object) => JSON.stringify(o, Object.keys(o).sort());

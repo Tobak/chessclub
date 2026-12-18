@@ -44,6 +44,17 @@ Customers do not choose either. The administrator lets a founder in with a kind 
 changes a club's later, both in the admin panel (`../admin`); `firestore.rules` hold the founder to that kind and keep
 owners from changing it. Settings only shows them. On the local emulators anybody may start any kind of club.
 
+## Sign-ups by link and QR code
+
+With the sign-up module on, an event can have a public page, `/signup?k={link}`, where members sign up with their name
+and phone, without an account. The link is a random secret of 24 characters, made in the event's *Sign-up link*
+dialog, which also shows its QR code and opens a poster to print (`/poster?id={event}`). What the page shows is a copy in
+`publicEvents/{link}`, kept up to date by the app of anybody who can edit (`components/publish.tsx`); it closes by
+itself once the event is past or full. Sign-ups wait in `publicEvents/{link}/requests` until somebody of the team adds
+them to the event, matched to a member by phone or name (`lib/signup.ts`), or as a guest. Only the team reads them.
+Anybody with the link can send a sign-up: the rules check its shape, not who sent it, so a leaked link can bring
+nonsense to dismiss, never anything else. *Stop the link* ends it.
+
 ## How the money works
 
 - Amounts are whole cents everywhere; `src/lib/money.ts` writes them out.

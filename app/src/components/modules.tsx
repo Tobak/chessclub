@@ -27,7 +27,7 @@ export function Picks({ people, chosen, onChange }: { people: Player[]; chosen: 
   </>;
 }
 
-const byName = (a: Player, b: Player) => a.name.localeCompare(b.name);
+export const byName = (a: Player, b: Player) => a.name.localeCompare(b.name);
 
 // ── Grades ───────────────────────────────────────────────────────────────
 /** New: the members who passed, all to the same grade. A grading already written: its grade, date and note. */

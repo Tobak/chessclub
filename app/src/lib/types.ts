@@ -100,6 +100,34 @@ export interface ClubEvent extends Base {
   notes: string;
   people?: string[]; // members who signed up
   places?: number; // how many can come; 0 or none: no limit
+  link?: string | null; // the secret of its public sign-up page, publicEvents/{link}: lib/signup.ts
+}
+/**
+ * publicEvents/{link}: what the public sign-up page of an event shows, a copy kept up to date by the app
+ * of anybody who can edit (components/publish.tsx). Anybody with the link reads it; nobody can list them.
+ */
+export interface PublicEvent {
+  orgId: string;
+  eventId: string;
+  club: string;
+  kind: string; // of the club, for its icon
+  title: string;
+  date: string;
+  time: string;
+  place: string;
+  fee: number; // cents
+  currency: string;
+  places: number; // 0: no limit
+  taken: number;
+  open: boolean; // false once it is past or full: then nobody can sign up
+}
+/** publicEvents/{link}/requests/{id}: somebody signed up on the page. The team adds them to the event, or not. */
+export interface SignupRequest {
+  id: string;
+  name: string;
+  phone: string;
+  note: string;
+  at: { seconds: number } | null;
 }
 export type Result = '1-0' | '0-1' | '1/2' | '0-0'; // '0-0': neither of them came
 export interface Game extends Base {

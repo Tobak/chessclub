@@ -60,6 +60,7 @@ if (!org) {
 }
 const club = await read(`orgs/${org}`);
 const me = await read(`orgs/${org}/members/${uid}`);
+const LINK = 'demoSignupLinkBlitz00001'; // the demo event's sign-up page: publicEvents/{LINK}
 const COLLECTIONS = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance'];
 
 if (remove) {
@@ -72,6 +73,8 @@ if (remove) {
     }
     page = r?.nextPageToken;
   }
+  for (const id of ['demo-a', 'demo-b']) writes.push({ delete: `${ROOT}/publicEvents/${LINK}/requests/${id}` });
+  writes.push({ delete: `${ROOT}/publicEvents/${LINK}` });
   await send();
   console.log(`${n} demo records removed from "${club.name}".`);
   process.exit();
@@ -94,7 +97,7 @@ const people = [
 ].map(([name, birthYear, startRating], i) => {
   const child = birthYear > now.getFullYear() - 18;
   const plan = child ? junior : adult;
-  return { plan, child, rating: startRating, id: put('players', `p${i}`, {
+  return { plan, child, name, phone: `690000000${i}`, rating: startRating, id: put('players', `p${i}`, {
     name, birthYear, startRating, email: `member${i + 1}@example.com`, phone: `690000000${i}`, guardian: child ? 'Γονέας, 6900000099' : '', joined: day(-400 + i * 20),
     active: true, planId: plan?.id ?? null, listed: !child, notes: '', groups: [child ? 'kids' : 'adults'] }) };
 });
@@ -128,8 +131,14 @@ const event = (id, title, kind, n, fee = 0) => put('events', id, { title, kind, 
 const autumn = event('autumn', 'Εσωτερικό τουρνουά', 'Tournament', -14, 500);
 event('night', 'Βραδιά σκακιού', 'Club night', 2);
 event('lesson', 'Μάθημα για αρχάριους', 'Lesson', 5);
-put('events', 'blitz', { title: 'Τουρνουά blitz', kind: 'Tournament', date: day(16), time: '19:00', place: 'Αίθουσα συλλόγου', fee: 300, open: true, notes: '',
-  places: 16, people: [0, 1, 2, 3, 6, 7, 9].map(i => people[i].id) });
+const blitz = { title: 'Τουρνουά blitz', kind: 'Tournament', date: day(16), time: '19:00', place: 'Αίθουσα συλλόγου', fee: 300, open: true, notes: '',
+  places: 16, people: [0, 1, 2, 3, 6, 7, 9].map(i => people[i].id), link: LINK };
+put('events', 'blitz', blitz);
+// Its sign-up page (app/src/lib/signup.ts), with two who signed up there: a member, and a stranger.
+writes.push({ update: { name: `${ROOT}/publicEvents/${LINK}`, fields: packAll({ orgId: org, eventId: 'demo-blitz', club: club.name, kind: club.kind ?? 'chess',
+  title: blitz.title, date: blitz.date, time: blitz.time, place: blitz.place, fee: blitz.fee, currency: club.currency, places: 16, taken: 7, open: true }) } });
+[['a', { name: people[4].name, phone: people[4].phone }, -2], ['b', { name: 'Άρης Στεφάνου', phone: '6977000000' }, -1]].forEach(([id, p, h]) =>
+  writes.push({ update: { name: `${ROOT}/publicEvents/${LINK}/requests/demo-${id}`, fields: packAll({ name: p.name, phone: p.phone ?? '', note: '', at: new Date(now.getTime() + h * 36e5) }) } }));
 const game = (id, [w, b, result], date, eventId = null) => put('games', id, { whiteId: people[w].id, blackId: people[b].id, result, date, eventId, rated: true });
 [[0, 1, '0-1'], [7, 3, '1-0'], [1, 7, '1/2'], [3, 0, '0-1'], [0, 7, '1-0'], [1, 3, '1-0']].forEach((g, i) => game(`t${i}`, g, day(-14), autumn));
 [[4, 5, '1-0'], [2, 6, '1/2'], [9, 2, '1-0'], [5, 8, '1-0'], [6, 9, '0-1']].forEach((g, i) => game(`g${i}`, g, day(-7 + i)));

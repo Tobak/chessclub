@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   collection, doc, getDocFromCache, getDocsFromCache, onSnapshot, query, serverTimestamp, Timestamp, where, writeBatch,
-  type DocumentData, type DocumentSnapshot,
+  type DocumentData, type DocumentReference, type DocumentSnapshot,
 } from 'firebase/firestore';
 import { t } from './i18n';
 import { db } from './firebase';
@@ -178,6 +178,9 @@ export class Changes {
   }
   set(path: string[], data: DocumentData): this { this.batch.set(orgDoc(...path), data); this.size++; return this; }
   erase(path: string[]): this { this.batch.delete(orgDoc(...path)); this.size++; return this; }
+  /** A document outside the club's records, such as an event's public sign-up page, written with them. */
+  setOutside(ref: DocumentReference, data: DocumentData): this { this.batch.set(ref, data); this.size++; return this; }
+  eraseOutside(ref: DocumentReference): this { this.batch.delete(ref); this.size++; return this; }
   commit(): Promise<void> {
     const sent = this.batch.commit();
     for (const t of this.touched) storeOf(t.name).apply(t.id, t.change, t.whole);

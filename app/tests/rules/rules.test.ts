@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -97,6 +97,51 @@ describe('records', () => {
     await assertFails(setDoc(doc(db, 'orgs/o/games/g2'), stamped({ ...forfeit, forfeit: false }))); // nobody loses both points at the board
     await assertFails(setDoc(doc(db, 'orgs/o/games/g3'), stamped({ ...forfeit, eventId: null }))); // a round belongs to an event
     await assertFails(setDoc(doc(db, 'orgs/o/games/g4'), stamped({ ...forfeit, round: 0 })));
+  });
+});
+
+describe('the sign-up page of an event', () => {
+  const LINK = 'abcdefghijklmnopqrstuvwx', OTHER = 'zyxwvutsrqponmlkjihgfedc';
+  const shown = { orgId: 'o', eventId: 'e', club: 'Club', kind: 'hiking', title: 'Trip', date: '2026-05-10', time: '', place: '', fee: 0, currency: 'EUR', places: 10, taken: 2, open: true };
+  const ev = { title: 'Trip', kind: 'Hike', date: '2026-05-10', time: '', place: '', fee: 0, open: false, notes: '' };
+  const signup = { name: 'Ana', phone: '690', note: '', at: now() };
+  /** The team makes the link: the event and its page in one write. */
+  const make = (who: string, link: string, page: object = shown) => {
+    const db = as(who), b = writeBatch(db);
+    b.set(doc(db, 'orgs/o/events/e'), stamped({ ...ev, link }));
+    b.set(doc(db, `publicEvents/${link}`), page);
+    return b.commit();
+  };
+  test('the team makes it with the event; nobody else, and never for another link', async () => {
+    await assertFails(make('vic', LINK));
+    await assertFails(make('eve', LINK));
+    await assertFails(make('sam', LINK, { ...shown, extra: 1 }));
+    await assertSucceeds(make('sam', LINK));
+    await assertFails(setDoc(doc(as('sam'), `publicEvents/${OTHER}`), shown)); // the event has another link
+    await assertFails(setDoc(doc(as('sam'), 'orgs/o/events/e2'), stamped({ ...ev, link: 'short' })));
+    await assertSucceeds(updateDoc(doc(as('sam'), `publicEvents/${LINK}`), { taken: 3 }));
+    await assertFails(updateDoc(doc(as('sam'), `publicEvents/${LINK}`), { orgId: 'x' }));
+    await assertFails(updateDoc(doc(as('eve'), `publicEvents/${LINK}`), { taken: 4 }));
+  });
+  test('anybody with the link reads it and signs up while it is open; only the team sees who', async () => {
+    await assertSucceeds(make('sam', LINK));
+    await assertSucceeds(getDoc(doc(anon(), `publicEvents/${LINK}`)));
+    await assertFails(getDocs(collection(anon(), 'publicEvents')));
+    const requests = (db = anon()) => collection(db, `publicEvents/${LINK}/requests`);
+    await assertSucceeds(addDoc(requests(), signup));
+    await assertFails(addDoc(requests(), { ...signup, name: '' }));
+    await assertFails(addDoc(requests(), { ...signup, email: 'a@x.test' }));
+    await assertFails(addDoc(requests(), { ...signup, at: Timestamp.now() }));
+    await assertFails(addDoc(collection(anon(), `publicEvents/${OTHER}/requests`), signup)); // no such page
+    await assertFails(getDocs(requests()));
+    await assertFails(getDocs(requests(as('eve'))));
+    const got = await assertSucceeds(getDocs(requests(as('sam'))));
+    await assertFails(deleteDoc(doc(anon(), `publicEvents/${LINK}/requests/${got.docs[0].id}`)));
+    await assertSucceeds(deleteDoc(doc(as('sam'), `publicEvents/${LINK}/requests/${got.docs[0].id}`)));
+    await assertSucceeds(updateDoc(doc(as('sam'), `publicEvents/${LINK}`), { open: false }));
+    await assertFails(addDoc(requests(), signup)); // full, or past
+    await assertFails(deleteDoc(doc(as('vic'), `publicEvents/${LINK}`)));
+    await assertSucceeds(deleteDoc(doc(as('sam'), `publicEvents/${LINK}`)));
   });
 });
 

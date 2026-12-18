@@ -60,6 +60,15 @@ export const SHOTS = {
     go: async (p, L) => { await p.goto('/event?id=demo-blitz'); await panel(p, L('Who is coming')).locator('li').nth(3).waitFor(); },
     marks: (p, L) => [btn(p, L('Edit')), btn(p, L('Sign-ups')), panel(p, L('Who is coming')).locator('h2'), btn(p, L('Charge entry fee'))],
   },
+  signuplink: {
+    go: async (p, L) => {
+      await p.goto('/event?id=demo-blitz');
+      await panel(p, L('Signed up on the page')).locator('li').nth(1).waitFor();
+      await btn(p, L('Sign-up link')).click();
+      await p.locator('dialog .qr').waitFor();
+    },
+    marks: (p, L) => [null, btn(p, L('Copy')), p.locator('dialog .qr'), null, btn(p, L('Stop the link'))],
+  },
   attendance: {
     go: async p => { await p.goto('/attendance'); await p.locator('.picks.register label').nth(2).waitFor(); },
     marks: (p, L) => [null, p.getByLabel(L('Group')), p.locator('.picks.register'), btn(p, L('Save attendance')), p.locator('section.panel').nth(1).locator('h2')],

@@ -169,7 +169,8 @@ service cloud.firestore {
             || (name == 'events' && filled(d.title, 300) && day(d.date) && text(d.time, 5) && text(d.kind, 40)
               && text(d.place, 300) && text(d.notes, 5000) && d.open is bool && d.fee is int && d.fee >= 0
               && (!('people' in d) || (d.people is list && d.people.size() <= 500))
-              && (!('places' in d) || (d.places is int && d.places >= 0 && d.places <= 10000)))
+              && (!('places' in d) || (d.places is int && d.places >= 0 && d.places <= 10000))
+              && (!('link' in d) || d.link == null || (d.link is string && d.link.matches('[A-Za-z0-9]{20,40}'))))
             || (name == 'games' && filled(d.whiteId, 60) && filled(d.blackId, 60) && d.whiteId != d.blackId
               && d.result in ['1-0', '0-1', '1/2', '0-0'] && day(d.date) && d.rated is bool && idOrNull(d.eventId)
               // Only a forfeit can leave both without a point, and a tournament game says which round it was.
@@ -198,6 +199,35 @@ service cloud.firestore {
           && (!('tournaments' in d) || (d.tournaments is list && d.tournaments.size() <= 5))
           && filled(d.name, 120) && d.enabled is bool && text(d.intro, 2000) && text(d.currency, 3)
           && d.events is list && d.events.size() <= 50 && d.ranking is list && d.ranking.size() <= 300;
+      }
+    }
+
+    // The public sign-up page of an event (app/src/lib/signup.ts): anybody with its secret link reads it and signs up;
+    // nobody can list either. The team writes it, for an event of theirs that has this very link.
+    match /publicEvents/{link} {
+      allow get: if true;
+      allow create: if canEdit(request.resource.data.orgId) && validPublicEvent();
+      allow update: if canEdit(resource.data.orgId) && validPublicEvent()
+        && request.resource.data.orgId == resource.data.orgId && request.resource.data.eventId == resource.data.eventId;
+      allow delete: if canEdit(resource.data.orgId);
+
+      function validPublicEvent() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['orgId', 'eventId', 'club', 'kind', 'title', 'date', 'time', 'place', 'fee', 'currency', 'places', 'taken', 'open'])
+          && filled(d.eventId, 60) && filled(d.club, 120) && text(d.kind, 20) && filled(d.title, 300) && text(d.date, 10)
+          && text(d.time, 5) && text(d.place, 300) && d.fee is int && text(d.currency, 3)
+          && d.places is int && d.taken is int && d.open is bool
+          && getAfter(/databases/$(database)/documents/orgs/$(d.orgId)/events/$(d.eventId)).data.get('link', null) == link;
+      }
+
+      // Somebody signing up. Only while it is open; the team reads and removes them.
+      match /requests/{id} {
+        function event() { return get(/databases/$(database)/documents/publicEvents/$(link)).data; }
+        allow create: if event().open == true
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'note', 'at'])
+          && filled(request.resource.data.name, 120) && text(request.resource.data.phone, 40)
+          && text(request.resource.data.note, 300) && request.resource.data.at == request.time;
+        allow read, delete: if canEdit(event().orgId);
       }
     }
   }
