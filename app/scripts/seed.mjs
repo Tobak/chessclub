@@ -61,6 +61,8 @@ if (!org) {
 const club = await read(`orgs/${org}`);
 const me = await read(`orgs/${org}/members/${uid}`);
 const LINK = 'demoSignupLinkBlitz00001'; // the demo event's sign-up page: publicEvents/{LINK}
+// The forum the chess clubs share: topic ids and how many replies each has. The other clubs do not exist.
+const FORUM = [['match', 3], ['swiss', 2], ['clocks', 0]];
 const COLLECTIONS = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance'];
 
 if (remove) {
@@ -74,6 +76,10 @@ if (remove) {
     page = r?.nextPageToken;
   }
   for (const id of ['demo-a', 'demo-b']) writes.push({ delete: `${ROOT}/publicEvents/${LINK}/requests/${id}` });
+  for (const [t, replies] of FORUM) {
+    for (let i = 0; i < replies; i++) writes.push({ delete: `${ROOT}/forums/chess/topics/demo-${t}/posts/demo-${t}-${i}` });
+    writes.push({ delete: `${ROOT}/forums/chess/topics/demo-${t}` });
+  }
   writes.push({ delete: `${ROOT}/publicEvents/${LINK}` });
   await send();
   console.log(`${n} demo records removed from "${club.name}".`);
@@ -166,6 +172,26 @@ const kids = people.filter(p => p.child), adults = people.filter(p => !p.child);
 });
 [[0, 'lv3', -200], [0, 'lv4', -60], [1, 'lv5', -300], [2, 'lv2', -60], [3, 'lv3', -120], [4, 'lv1', -150], [4, 'lv2', -60], [5, 'lv1', -60], [7, 'lv4', -90], [9, 'lv2', -60]]
   .forEach(([i, rank, n], k) => put('grades', `gr${k}`, { playerId: people[i].id, rank, date: day(n), note: n === -60 ? 'Εξετάσεις άνοιξης' : '' }));
+
+// The forum, between this club and two made-up others: what the clubs of a kind say to each other.
+const ago = (days, hour = 19) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, hour, 10 + days);
+const them = { orgId: 'demoNorthClub', club: 'Σκακιστικός Όμιλος Βορρά', by: 'Νίκος Π.', byId: 'demo-nikos' };
+const others = { orgId: 'demoSeaClub', club: 'Ναυτικός Όμιλος Σκάκι', by: 'Ελένη Κ.', byId: 'demo-eleni' };
+const us = { orgId: org, club: club.name, by: me.name, byId: uid };
+const forum = (id, who, title, text, at, replies) => {
+  replies.forEach(([w, words, when], i) => writes.push({ update: { name: `${ROOT}/forums/chess/topics/demo-${id}/posts/demo-${id}-${i}`, fields: packAll({ ...w, text: words, at: when, editedAt: null }) } }));
+  const last = replies.at(-1);
+  writes.push({ update: { name: `${ROOT}/forums/chess/topics/demo-${id}`, fields: packAll({ ...who, title, text, at, editedAt: null, replies: replies.length,
+    lastAt: last?.[2] ?? at, lastPostId: replies.length ? `demo-${id}-${replies.length - 1}` : null }) } });
+};
+forum('match', them, 'Φιλικός αγώνας ομάδων τον Μάρτιο;', 'Ψάχνουμε σύλλογο για φιλικό 6 σκακιέρων, Σάββατο απόγευμα. Έχουμε αίθουσα και χρονόμετρα.', ago(6), [
+  [us, 'Μας ενδιαφέρει! Μπορούμε με δύο σκακιέρες παιδιών;', ago(5)],
+  [them, 'Φυσικά. Στείλτε μας ημερομηνίες.', ago(4)],
+  [others, 'Αν γίνει τριγωνικό, ερχόμαστε κι εμείς.', ago(1, 21)]]);
+forum('swiss', others, 'Ελβετικό με 30 παίκτες: πόσους γύρους;', 'Κάνουμε πρώτη φορά ανοιχτό τουρνουά. Τι προτείνετε για ένα Σαββατοκύριακο;', ago(9), [
+  [them, 'Εμείς κάνουμε 5 γύρους, 60 λεπτά + 30 δευτερόλεπτα.', ago(8)],
+  [us, 'Συμφωνώ με 5. Η εφαρμογή βγάζει τα ζευγάρια μόνη της.', ago(8, 21)]]);
+forum('clocks', them, 'Δίνουμε 4 παλιά αναλογικά χρονόμετρα', 'Λειτουργούν όλα. Όποιος σύλλογος τα θέλει, ας γράψει εδώ.', ago(12), []);
 
 const count = writes.length;
 await send();

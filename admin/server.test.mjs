@@ -12,7 +12,8 @@ const call = async (what, body, headers = {}) => {
   cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie;
   return { status: r.status, json: await r.json() };
 };
-const pack = v => (Array.isArray(v) ? { arrayValue: { values: v.map(pack) } } : { stringValue: v });
+const pack = v => (Array.isArray(v) ? { arrayValue: { values: v.map(pack) } } : typeof v === 'number' ? { integerValue: String(v) }
+  : v instanceof Date ? { timestampValue: v.toISOString() } : { stringValue: v });
 const store = (path, data) => fetch(`${STORE}/${path}`, {
   method: data ? 'PATCH' : 'GET', headers: { Authorization: 'Bearer owner' },
   body: data && JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, pack(v)])) }),
@@ -119,6 +120,39 @@ test('deletes an account, and its club only when told to', async () => {
   assert.ok(await there('orgs/two/players/c'));
   assert.equal(await find(olga.email), undefined);
   assert.deepEqual((await find(sam.email)).clubs, []);
+});
+test('reads the forum, deletes replies and topics, blocks a club', async () => {
+  const [fay, gil] = [await make('fay'), await make('gil')];
+  await club('f', fay, gil);
+  const signed = (by, at) => ({ orgId: 'f', club: 'Club f', by, byId: by, at, text: `From ${by}` });
+  await store('forums/chess/topics/t', { ...signed('fay', new Date(1)), title: 'Team match?', replies: 2, lastAt: new Date(3) });
+  await store('forums/chess/topics/t/posts/a', signed('gil', new Date(2)));
+  await store('forums/chess/topics/t/posts/b', signed('fay', new Date(3)));
+  await store('forums/hiking/topics/u', { ...signed('fay', new Date(4)), title: 'Old one', replies: 0, lastAt: new Date(4) });
+
+  const { topics, blocked } = (await call('forum')).json;
+  assert.deepEqual(topics.map(x => [x.kind, x.id, x.title, x.replies]), [['hiking', 'u', 'Old one', 0], ['chess', 't', 'Team match?', 2]]);
+  assert.deepEqual(blocked, []);
+  assert.deepEqual((await call('posts', { kind: 'chess', topic: 't' })).json.posts.map(r => [r.id, r.by]), [['a', 'gil'], ['b', 'fay']]);
+  assert.equal((await call('posts', { kind: 'football', topic: 't' })).status, 400);
+  assert.equal((await call('posts', { kind: 'chess', topic: '../x' })).status, 400);
+
+  assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: 'a' })).status, 200);
+  assert.equal(await there('forums/chess/topics/t/posts/a'), false);
+  assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '1');
+  assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: 'a' })).status, 200); // twice: nothing more
+  assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '1');
+  assert.equal((await call('unpost', { kind: 'chess', topic: 't' })).status, 200);
+  for (const gone of ['forums/chess/topics/t', 'forums/chess/topics/t/posts/b']) assert.equal(await there(gone), false, gone);
+
+  assert.equal((await call('block', { org: 'f', on: true })).status, 200);
+  assert.deepEqual((await call('forum')).json.blocked.map(b => [b.org, b.name]), [['f', 'Club f']]);
+  assert.equal((await call('block', { org: 'missing', on: true })).status, 400);
+  assert.equal((await call('block', { org: 'f', on: false })).status, 200);
+  assert.equal(await there('forumBlocks/f'), false);
+  await call('block', { org: 'f', on: true });
+  await call('delete', { uid: fay.uid, email: fay.email, club: true });
+  assert.equal(await there('forumBlocks/f'), false); // goes with the club
 });
 test('the administrator cannot lock themselves out', async () => {
   const me = await find('greyhatt@gmail.com');

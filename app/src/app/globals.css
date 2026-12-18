@@ -308,3 +308,9 @@ abbr { text-decoration: none; cursor: help; }
 .gamecols th { white-space: normal; }
 .gamecols th, .gamecols td { padding-left: .7rem; padding-right: .7rem; }
 @media (max-width: 1000px) { .gamecols { grid-template-columns: minmax(0, 1fr); } }
+
+/* The forum: a topic and its replies. */
+.panel.post { padding: 1rem; display: grid; gap: .5rem; }
+.list.posts > li { align-items: start; }
+.list.posts .pre { margin-top: .25rem; }
+.list.posts + form { border-top: 1px solid var(--line); }

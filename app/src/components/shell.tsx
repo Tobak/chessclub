@@ -1,5 +1,5 @@
 'use client';
-import { Award, Banknote, BarChart3, CalendarDays, ChessKnight, CircleHelp, ClipboardCheck, HandCoins, LayoutDashboard, LogOut, Menu, Package, Settings, Users } from 'lucide-react';
+import { Award, Banknote, BarChart3, CalendarDays, ChessKnight, CircleHelp, ClipboardCheck, HandCoins, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, Settings, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -20,7 +20,7 @@ const watchOnline = (f: () => void) => {
 };
 export const useOnline = () => useSyncExternalStore(watchOnline, () => navigator.onLine, () => true);
 
-const PARENT: Record<string, string> = { '/member': '/members', '/event': '/events', '/receipt': '/money' };
+const PARENT: Record<string, string> = { '/member': '/members', '/event': '/events', '/receipt': '/money', '/topic': '/forum' };
 
 export function Shell({ children }: { children: ReactNode }) {
   useLang();
@@ -37,7 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
     ['/', 'Overview', LayoutDashboard, 0, null], ['/members', 'Members', Users, 0, null], ['/fees', 'Fees', HandCoins, late, null],
     ['/money', 'Ledger', Banknote, 0, null], ['/reports', 'Reports', BarChart3, 0, null], ['/equipment', 'Equipment', Package, 0, null],
     ['/events', 'Events', CalendarDays, 0, null], ['/attendance', 'Attendance', ClipboardCheck, 0, 'attendance'], ['/grades', 'Grades', Award, 0, 'grades'],
-    ['/games', 'Games and ratings', ChessKnight, 0, 'games'], ['/settings', 'Settings', Settings, 0, null], ['/howto', 'How to', CircleHelp, 0, null],
+    ['/games', 'Games and ratings', ChessKnight, 0, 'games'], ['/forum', 'Forum', MessagesSquare, 0, null], ['/settings', 'Settings', Settings, 0, null], ['/howto', 'How to', CircleHelp, 0, null],
   ] as const;
   const links = all.filter(([, , , , m]) => !m || uses(org, m as Module));
   const here = PARENT[path] ?? path;

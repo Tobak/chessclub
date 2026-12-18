@@ -44,7 +44,7 @@ async function open() {
   state = await call('state');
   K ??= await (await fetch('/kinds.json')).json();
   $('project').textContent = state.local ? 'Local emulators' : `Live: ${state.project}`;
-  $('logout').hidden = $('panel').hidden = !state.signedIn;
+  $('logout').hidden = $('panel').hidden = $('forum').hidden = !state.signedIn;
   $('door').hidden = state.signedIn;
   $('doorTitle').textContent = state.exists ? 'Sign in' : 'Create the administrator’s account';
   $('doorText').textContent = state.exists ? state.admin : `${state.admin} has no Chess Club account yet. Choose its password, at least 8 characters.`;
@@ -52,7 +52,7 @@ async function open() {
   if (state.signedIn) await load();
   else { users = []; $('rows').replaceChildren(); $('door').password.focus(); }
 }
-async function load() { users = await call('users'); draw(); }
+async function load() { users = await call('users'); draw(); await loadForum(); }
 
 function draw() {
   const q = $('search').value.trim().toLowerCase();
@@ -186,6 +186,67 @@ function remove(u) {
   });
 }
 
+// ── The forum ────────────────────────────────────────────────────────────
+// The clubs of one kind write to each other. Authors remove only their own words; the rest is done here.
+let forum = { topics: [], blocked: [] };
+const time = s => (s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const signed = x => `${x.by}, ${x.club}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
+const isBlocked = org => forum.blocked.some(b => b.org === org);
+
+async function loadForum() {
+  forum = await call('forum');
+  $('forumCount').textContent = `${forum.topics.length} ${forum.topics.length === 1 ? 'topic' : 'topics'}, the latest 50 of each kind`;
+  $('noTopics').hidden = forum.topics.length > 0;
+  $('blocked').hidden = !forum.blocked.length;
+  $('blocked').replaceChildren(h('strong', {}, 'Blocked from writing:'), ...forum.blocked.map(b => {
+    const un = h('button', { type: 'button', textContent: `Unblock ${b.name}` });
+    un.onclick = () => run(un, async () => { await call('block', { org: b.org, on: false }); await loadForum(); });
+    return un;
+  }));
+  $('topics').replaceChildren(...forum.topics.map(topicRow));
+}
+function topicRow(x) {
+  const b = (label, work, className = '') => { const e = h('button', { type: 'button', className, textContent: label }); e.onclick = () => work(e); return e; };
+  return h('tr', {},
+    h('td', {}, h('strong', {}, x.title), h('div', { className: 'muted small' }, signed(x)),
+      isBlocked(x.orgId) && h('div', {}, h('span', { className: 'tag bad' }, 'Club blocked'))),
+    h('td', {}, K.kinds[x.kind]?.name ?? x.kind), h('td', {}, String(x.replies)), h('td', { className: 'date' }, time(x.lastAt)),
+    h('td', {}, h('div', { className: 'acts' },
+      b('Read', e => run(e, () => read(x))),
+      !isBlocked(x.orgId) && b(`Block ${x.club}`, () => block(x)),
+      b('Delete', () => dropTopic(x), 'danger'))));
+}
+/** The topic and its replies, each of which can be deleted here. */
+async function read(x) {
+  const { posts } = await call('posts', { kind: x.kind, topic: x.id });
+  const list = h('div', { className: 'posts' }, ...posts.map(r => {
+    const del = h('button', { type: 'button', className: 'danger', textContent: 'Delete reply' });
+    const box = h('div', {}, p(signed(r), 'muted small'), p(r.text, 'said'), del);
+    del.onclick = () => run(del, async () => { await call('unpost', { kind: x.kind, topic: x.id, post: r.id }); box.remove(); await loadForum(); }, $('dialogError'));
+    return box;
+  }));
+  ask({
+    title: x.title, yes: 'Close',
+    body: [p(signed(x), 'muted small'), p(x.text, 'said'), h('h2', {}, `${posts.length} ${posts.length === 1 ? 'reply' : 'replies'}`), posts.length ? list : p('None.', 'muted')],
+  });
+}
+function dropTopic(x) {
+  ask({
+    title: `Delete “${x.title}”?`, yes: 'Delete for good', danger: true,
+    body: [p(`The topic and its ${x.replies} ${x.replies === 1 ? 'reply' : 'replies'} are gone for every club. This cannot be undone.`)],
+    work: async () => { await call('unpost', { kind: x.kind, topic: x.id }); await loadForum(); },
+  });
+}
+function block(x) {
+  ask({
+    title: `Block ${x.club} from the forum?`, yes: 'Block', danger: true,
+    body: [
+      p('Nobody in this club can start a topic, reply, or change what they wrote. They can still read the forum, and the app tells them they are blocked.'),
+      p('What they have written stays. Delete it here if it should go. You can unblock them later.', 'muted')],
+    work: async () => { await call('block', { org: x.orgId, on: true }); await loadForum(); },
+  });
+}
+
 $('door').onsubmit = e => {
   e.preventDefault();
   void run($('doorButton'), async () => {
@@ -200,4 +261,5 @@ $('new').onclick = create;
 $('cancel').onclick = () => $('dialog').close();
 $('dialog').onclose = () => $('dialogBody').replaceChildren(); // passwords and links do not linger
 $('search').oninput = draw;
+$('forumRefresh').onclick = () => run($('forumRefresh'), loadForum);
 open().catch(e => fail(e));

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -273,5 +273,93 @@ describe('starting and joining a club', () => {
     await assertFails(join('eve'));
     await assertSucceeds(join('nina'));
     await assertFails(join('nina'));
+  });
+});
+
+describe('the forum between clubs', () => {
+  // o: a chess club from before kinds (olga, sam, vic). p: another chess club (pia, staff). h: a hiking club (hal).
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async c => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'orgs/p'), { ...org, name: 'Other club', ownerId: 'x', kind: 'chess' });
+      await setDoc(doc(db, 'orgs/p/members/pia'), { name: 'pia', email: 'pia@x.test', role: 'staff' });
+      await setDoc(doc(db, 'orgs/h'), { ...org, name: 'Hikers', ownerId: 'hal', kind: 'hiking' });
+      await setDoc(doc(db, 'orgs/h/members/hal'), { name: 'hal', email: 'hal@x.test', role: 'owner' });
+      for (const [uid, club] of [['olga', 'o'], ['sam', 'o'], ['vic', 'o'], ['pia', 'p'], ['hal', 'h']]) await setDoc(doc(db, `users/${uid}`), { orgs: [club], current: club });
+    });
+  });
+  const topic = (by = 'sam', orgId = 'o', club = 'Club') =>
+    ({ title: 'Team match?', text: 'Anyone free in March?', orgId, club, by, byId: by, at: now(), lastAt: now(), replies: 0, lastPostId: null, editedAt: null });
+  const start = (who = 'sam', data: object = topic()) => setDoc(doc(as(who), 'forums/chess/topics/t'), data);
+  /** A reply and the topic's count, in one write, as the app sends them. */
+  const answer = (who: string, orgId: string, club: string, id = 'r1', topicChange: object = { replies: increment(1), lastAt: now(), lastPostId: id }) => {
+    const db = as(who), b = writeBatch(db);
+    b.set(doc(db, `forums/chess/topics/t/posts/${id}`), { text: 'We are!', orgId, club, by: who, byId: who, at: now(), editedAt: null });
+    b.update(doc(db, 'forums/chess/topics/t'), topicChange);
+    return b.commit();
+  };
+  const unanswer = (who: string, id = 'r1', withTopic = true) => {
+    const db = as(who), b = writeBatch(db);
+    b.delete(doc(db, `forums/chess/topics/t/posts/${id}`));
+    if (withTopic) b.update(doc(db, 'forums/chess/topics/t'), { replies: increment(-1), goneId: id });
+    return b.commit();
+  };
+
+  test('every club of the kind reads it, viewers too; other kinds and strangers do not', async () => {
+    const topics = (who: string, kind = 'chess') => getDocs(collection(as(who), `forums/${kind}/topics`));
+    for (const who of ['olga', 'vic', 'pia']) await assertSucceeds(topics(who));
+    await assertSucceeds(topics('hal', 'hiking'));
+    await assertFails(topics('hal'));
+    await assertFails(topics('sam', 'hiking'));
+    await assertFails(topics('eve'));
+    await assertFails(getDocs(collection(anon(), 'forums/chess/topics')));
+  });
+  test('owners and staff start topics, as their own club and under their own name', async () => {
+    await assertFails(start('vic', topic('vic')));
+    await assertFails(start('hal', topic('hal', 'h', 'Hikers'))); // a hiking club, in the chess forum
+    await assertFails(start('pia', topic('pia', 'o'))); // as somebody else's club
+    await assertFails(start('sam', topic('sam', 'o', 'Another name')));
+    await assertFails(start('sam', { ...topic(), by: 'olga' }));
+    await assertFails(start('sam', { ...topic(), byId: 'olga' }));
+    await assertFails(start('sam', { ...topic(), at: Timestamp.now() }));
+    await assertFails(start('sam', { ...topic(), replies: 5 }));
+    await assertFails(start('sam', { ...topic(), title: '' }));
+    await assertFails(start('sam', { ...topic(), extra: 1 }));
+    await assertSucceeds(start('sam'));
+  });
+  test('a reply goes with the topic’s count, and only one at a time', async () => {
+    await assertSucceeds(start('sam'));
+    await assertFails(setDoc(doc(as('pia'), 'forums/chess/topics/t/posts/r1'), { text: 'Hi', orgId: 'p', club: 'Other club', by: 'pia', byId: 'pia', at: now(), editedAt: null }));
+    await assertFails(updateDoc(doc(as('pia'), 'forums/chess/topics/t'), { replies: increment(1), lastAt: now(), lastPostId: 'r9' })); // no such reply
+    await assertFails(answer('pia', 'p', 'Other club', 'r1', { replies: increment(2), lastAt: now(), lastPostId: 'r1' }));
+    await assertFails(answer('vic', 'o', 'Club'));
+    await assertSucceeds(answer('pia', 'p', 'Other club'));
+    await assertFails(answer('pia', 'p', 'Other club')); // the same reply again
+    await assertSucceeds(answer('sam', 'o', 'Club', 'r2'));
+  });
+  test('authors change and delete their own words; a topic with replies stays', async () => {
+    await assertSucceeds(start('sam'));
+    await assertSucceeds(answer('pia', 'p', 'Other club'));
+    await assertSucceeds(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { title: 'Team match in March', editedAt: now() }));
+    await assertFails(updateDoc(doc(as('pia'), 'forums/chess/topics/t'), { title: 'Mine now', editedAt: now() }));
+    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { club: 'Renamed', editedAt: now() }));
+    await assertSucceeds(updateDoc(doc(as('pia'), 'forums/chess/topics/t/posts/r1'), { text: 'Yes, we are!', editedAt: now() }));
+    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t/posts/r1'), { text: 'No', editedAt: now() }));
+    await assertFails(deleteDoc(doc(as('sam'), 'forums/chess/topics/t'))); // pia's reply is in it
+    await assertFails(unanswer('sam'));
+    await assertFails(unanswer('pia', 'r1', false)); // the count would be wrong
+    await assertSucceeds(unanswer('pia'));
+    await assertFails(deleteDoc(doc(as('pia'), 'forums/chess/topics/t')));
+    await assertSucceeds(deleteDoc(doc(as('sam'), 'forums/chess/topics/t')));
+  });
+  test('a club the administrator blocked reads, and writes nothing', async () => {
+    await assertSucceeds(start('sam'));
+    await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'forumBlocks/p'), { at: Timestamp.now() }));
+    await assertSucceeds(getDocs(collection(as('pia'), 'forums/chess/topics')));
+    await assertSucceeds(getDoc(doc(as('pia'), 'forumBlocks/p')));
+    await assertFails(getDoc(doc(as('sam'), 'forumBlocks/p')));
+    await assertFails(setDoc(doc(as('pia'), 'forumBlocks/p'), {}));
+    await assertFails(answer('pia', 'p', 'Other club'));
+    await assertFails(setDoc(doc(as('pia'), 'forums/chess/topics/t2'), topic('pia', 'p', 'Other club')));
   });
 });

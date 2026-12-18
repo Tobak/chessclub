@@ -283,6 +283,22 @@ export const el = {
   'Round {n} of the tournament. Who played whom is changed in the event.': '{n}ος γύρος του τουρνουά. Το ποιος έπαιξε με ποιον αλλάζει στην εκδήλωση.',
   'Won without being played: {result}. Change it in the event.': 'Κρίθηκε χωρίς αγώνα: {result}. Αλλάζει στην εκδήλωση.',
   'Other games at this event': 'Άλλες παρτίδες της εκδήλωσης', 'Player': 'Παίκτης',
+  // The forum between clubs: app/(app)/forum, app/(app)/topic, lib/forum.ts
+  'Forum': 'Φόρουμ', 'New topic': 'Νέο θέμα', 'Edit topic': 'Επεξεργασία θέματος', 'Post topic': 'Δημοσίευση θέματος', 'Save topic': 'Αποθήκευση θέματος',
+  'Topic posted': 'Το θέμα δημοσιεύτηκε', 'Topic saved': 'Το θέμα αποθηκεύτηκε', 'Topic deleted': 'Το θέμα διαγράφηκε', 'Message': 'Μήνυμα',
+  'Every club of your kind reads it, signed with your name and your club’s.': 'Το διαβάζουν όλοι οι σύλλογοι του είδους σας, με το όνομά σας και του συλλόγου σας.',
+  'Where the clubs of one kind talk to each other: here, every {kind} using the app.': 'Εδώ συζητούν μεταξύ τους οι σύλλογοι του ίδιου είδους: κάθε {kind} που χρησιμοποιεί την εφαρμογή.',
+  'Everybody in those clubs reads what you write.': 'Ό,τι γράφετε το διαβάζουν όλοι σε αυτούς τους συλλόγους.',
+  'Only the owner and those who can edit write here.': 'Εδώ γράφουν μόνο ο ιδιοκτήτης και όσοι μπορούν να κάνουν αλλαγές.',
+  'The administrator has stopped your club from writing in the forum. You can still read it.': 'Ο διαχειριστής έχει σταματήσει τον σύλλογό σας από το να γράφει στο φόρουμ. Μπορείτε ακόμη να το διαβάζετε.',
+  'The forum could not be read. It needs a connection the first time.': 'Το φόρουμ δεν διαβάστηκε. Την πρώτη φορά χρειάζεται σύνδεση.',
+  'No topics yet. Start the first one.': 'Δεν υπάρχουν θέματα ακόμη. Ξεκινήστε το πρώτο.', 'Latest reply': 'Τελευταία απάντηση',
+  'One reply': 'Μία απάντηση', '{n} replies': '{n} απαντήσεις', 'Older topics': 'Παλαιότερα θέματα', 'edited': 'επεξεργασμένο',
+  'This topic is not here any more.': 'Το θέμα δεν υπάρχει πια.', 'Back to the forum': 'Πίσω στο φόρουμ',
+  'Delete this topic?': 'Διαγραφή του θέματος;', 'Delete this reply?': 'Διαγραφή της απάντησης;',
+  'It is gone for every club. This cannot be undone.': 'Χάνεται για όλους τους συλλόγους. Δεν αναιρείται.',
+  'Edit reply': 'Επεξεργασία απάντησης', 'Delete reply': 'Διαγραφή απάντησης', 'Save reply': 'Αποθήκευση απάντησης', 'Reply saved': 'Η απάντηση αποθηκεύτηκε',
+  'No replies yet.': 'Καμία απάντηση ακόμη.', 'Your reply': 'Η απάντησή σας', 'Reply': 'Απάντηση',
   // The guide: app/(app)/howto, lib/howto.ts
   'How to': 'Οδηγίες', 'Topics': 'Θέματα', 'Open this page': 'Άνοιγμα της σελίδας', 'See it larger': 'Σε μεγαλύτερο μέγεθος', 'Picture': 'Εικόνα',
   // Kinds of club and their modules: lib/kinds.ts

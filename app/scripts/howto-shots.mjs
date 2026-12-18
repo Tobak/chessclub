@@ -81,6 +81,10 @@ export const SHOTS = {
     go: async p => { await p.goto('/reports'); await p.locator('tbody tr').nth(8).waitFor(); },
     marks: (p, L) => [p.locator('.head select'), figure(p, L('Income')), panel(p, L('By month')).locator('h2'), btn(p, L('Print')), btn(p, L('Export'))],
   },
+  forum: {
+    go: async p => { await p.goto('/forum'); await p.locator('section.panel .list li').nth(2).waitFor(); },
+    marks: (p, L) => [nav(p, L('Forum')), btn(p, L('New topic')), p.locator('section.panel .list li').first().getByRole('link'), null, null],
+  },
   kind: {
     go: async (p, L) => { await p.goto('/settings'); const box = panel(p, L('Kind of club and features')); await box.locator('.features').waitFor(); await top(p, box); },
     marks: (p, L) => [panel(p, L('Kind of club and features')).locator('p.row').first(), panel(p, L('Kind of club and features')).locator('.features li').first(), null],

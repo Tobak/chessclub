@@ -202,6 +202,68 @@ service cloud.firestore {
       }
     }
 
+    // The forum (app/src/lib/forum.ts): the clubs of one kind talk to each other, chess clubs with chess clubs.
+    // Everybody in such a club reads it; owners and staff write, as their club and under their own name.
+    // The administrator removes topics and replies, and stops a club from writing (forumBlocks/{org}),
+    // from the admin panel, which these rules do not bind.
+    match /forumBlocks/{org} {
+      allow get: if isMember(org);
+    }
+    match /forums/{kind} {
+      function clubOf(org) { return get(/databases/$(database)/documents/orgs/$(org)).data; }
+      function blocked(org) { return exists(/databases/$(database)/documents/forumBlocks/$(org)); }
+      // The club the reader has open. Their own users/{uid} says which; the membership proves it.
+      function myClub() { return get(/databases/$(database)/documents/users/$(uid())).data.get('current', ''); }
+      function reader() { return signedIn() && isMember(myClub()) && clubOf(myClub()).get('kind', 'chess') == kind; }
+      // A new topic or reply: from a club of this kind, under the names it and its writer have now.
+      function writer(d) {
+        return d.byId == uid() && canEdit(d.orgId) && !blocked(d.orgId)
+          && clubOf(d.orgId).get('kind', 'chess') == kind && d.club == clubOf(d.orgId).name
+          && d.by == get(memberPath(d.orgId)).data.name;
+      }
+      // The author changing their own words, while they still may write.
+      function mine() { return resource.data.byId == uid() && canEdit(resource.data.orgId) && !blocked(resource.data.orgId); }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function signed(d) { return filled(d.orgId, 60) && filled(d.club, 120) && filled(d.by, 120); }
+
+      match /topics/{topic} {
+        function postPath(id) { return /databases/$(database)/documents/forums/$(kind)/topics/$(topic)/posts/$(id); }
+        function validTopic() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['title', 'text', 'orgId', 'club', 'by', 'byId', 'at', 'lastAt', 'replies', 'lastPostId', 'goneId', 'editedAt'])
+            && filled(d.title, 200) && filled(d.text, 5000) && signed(d);
+        }
+        allow read: if reader();
+        allow create: if writer(request.resource.data) && validTopic()
+          && request.resource.data.at == request.time && request.resource.data.lastAt == request.time
+          && request.resource.data.replies == 0 && request.resource.data.lastPostId == null && request.resource.data.editedAt == null;
+        allow update: if validTopic() && (
+          (mine() && changed().hasOnly(['title', 'text', 'editedAt']) && request.resource.data.editedAt == request.time)
+          // A reply, written in the same batch: the count goes up by one, for a reply that was not there before.
+          || (changed().hasOnly(['replies', 'lastAt', 'lastPostId']) && request.resource.data.replies == resource.data.replies + 1
+            && request.resource.data.lastAt == request.time
+            && !exists(postPath(request.resource.data.lastPostId)) && existsAfter(postPath(request.resource.data.lastPostId)))
+          // A reply deleted, in the same batch: down by one, for a reply that is there no more.
+          || (changed().hasOnly(['replies', 'goneId']) && request.resource.data.replies == resource.data.replies - 1
+            && exists(postPath(request.resource.data.goneId)) && !existsAfter(postPath(request.resource.data.goneId))));
+        // Others' replies are not the author's to take away: a topic goes only while it has none.
+        allow delete: if resource.data.byId == uid() && resource.data.replies == 0;
+
+        match /posts/{post} {
+          function topicAfter() { return getAfter(/databases/$(database)/documents/forums/$(kind)/topics/$(topic)).data; }
+          function validPost() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['text', 'orgId', 'club', 'by', 'byId', 'at', 'editedAt']) && filled(d.text, 5000) && signed(d);
+          }
+          allow read: if reader();
+          allow create: if writer(request.resource.data) && validPost() && request.resource.data.at == request.time
+            && request.resource.data.editedAt == null && topicAfter().lastPostId == post;
+          allow update: if mine() && validPost() && changed().hasOnly(['text', 'editedAt']) && request.resource.data.editedAt == request.time;
+          allow delete: if resource.data.byId == uid() && topicAfter().get('goneId', null) == post;
+        }
+      }
+    }
+
     // The public sign-up page of an event (app/src/lib/signup.ts): anybody with its secret link reads it and signs up;
     // nobody can list either. The team writes it, for an event of theirs that has this very link.
     match /publicEvents/{link} {

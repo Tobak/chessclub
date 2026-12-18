@@ -29,6 +29,16 @@
     </table></div>
     <p id="none" class="muted" hidden>No users match.</p>
   </section>
+
+  <section id="forum" hidden>
+    <div class="bar"><h2>Forum</h2><span id="forumCount" class="muted"></span><button id="forumRefresh">Refresh</button></div>
+    <p id="blocked" class="note" hidden></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Topic</th><th>Forum</th><th>Replies</th><th>Latest</th><th>Actions</th></tr></thead>
+      <tbody id="topics"></tbody>
+    </table></div>
+    <p id="noTopics" class="muted" hidden>Nobody has written in the forum yet.</p>
+  </section>
 </main>
 <dialog id="dialog" aria-labelledby="dialogTitle"><form method="dialog">
   <h2 id="dialogTitle"></h2><div id="dialogBody"></div>

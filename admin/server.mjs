@@ -139,6 +139,29 @@ async function target(uid) {
   return user;
 }
 
+// ── The forum ────────────────────────────────────────────────────────────
+// forums/{kind}/topics/{id}/posts/{id} (app/src/lib/forum.ts). The rules let authors remove only their own words:
+// the rest is the administrator's, here. A club in forumBlocks reads the forum and writes nothing.
+const idOf = (v, what) => { const id = text(v, 128); if (!id || id.includes('/')) throw new Say(`No such ${what}.`); return id; };
+const forumOf = kind => { if (!Object.hasOwn(KINDS, kind)) throw new Say('No such forum.'); return db.collection(`forums/${kind}/topics`); };
+const when = v => v?.toDate?.().toISOString() ?? null;
+const said = d => { const x = d.data(); return { id: d.id, text: x.text, club: x.club, orgId: x.orgId, by: x.by, at: when(x.at), edited: !!x.editedAt }; };
+
+/** The latest topics of every kind, and the clubs that are blocked. */
+async function forum() {
+  const topics = [];
+  for (const kind of Object.keys(KINDS)) {
+    const got = await forumOf(kind).orderBy('lastAt', 'desc').limit(50).get();
+    topics.push(...got.docs.map(d => ({ kind, ...said(d), title: d.data().title, replies: d.data().replies ?? 0, lastAt: when(d.data().lastAt) })));
+  }
+  const blocks = await db.collection('forumBlocks').get();
+  const names = blocks.empty ? [] : await db.getAll(...blocks.docs.map(d => db.doc(`orgs/${d.id}`)), { fieldMask: ['name'] });
+  return {
+    topics: topics.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
+    blocked: blocks.docs.map((d, i) => ({ org: d.id, name: names[i]?.data()?.name ?? '(deleted club)', at: when(d.data().at) })),
+  };
+}
+
 const ACTIONS = {
   async create({ email, name, password, founder, kind, modules }) {
     const allowed = founder === true ? founderOf({ kind, modules }) : null; // checked before the account is made
@@ -168,6 +191,30 @@ const ACTIONS = {
       await page.update(games ? { ranked: true } : { ranked: false, ranking: [], tournaments: [] });
     }
   },
+  /** A topic's replies, oldest first. */
+  async posts({ kind, topic }) {
+    const got = await forumOf(kind).doc(idOf(topic, 'topic')).collection('posts').orderBy('at').get();
+    return { posts: got.docs.map(said) };
+  },
+  /** A reply, or a whole topic with its replies. */
+  async unpost({ kind, topic, post }) {
+    const ref = forumOf(kind).doc(idOf(topic, 'topic'));
+    if (!post) { await db.recursiveDelete(ref); return; }
+    const reply = ref.collection('posts').doc(idOf(post, 'reply'));
+    await db.runTransaction(async x => {
+      const [was, topicThere] = [(await x.get(reply)).exists, (await x.get(ref)).exists]; // all reads before any write
+      if (!was) return;
+      x.delete(reply);
+      if (topicThere) x.update(ref, { replies: FieldValue.increment(-1) });
+    });
+  },
+  /** Stops a club from writing in the forum, or lets it again. What it wrote stays: remove that by hand. */
+  async block({ org, on }) {
+    const id = idOf(org, 'club');
+    if (on !== true) { await db.doc(`forumBlocks/${id}`).delete(); return; }
+    if (!(await db.doc(`orgs/${id}`).get()).exists) throw new Say('That club no longer exists. Refresh the list.');
+    await db.doc(`forumBlocks/${id}`).set({ at: FieldValue.serverTimestamp() });
+  },
   async reset({ uid }) {
     const user = await auth.getUser(text(uid, 128));
     if (!user.email) throw new Say('That account has no email address.');
@@ -192,6 +239,7 @@ const ACTIONS = {
         const parts = (await org.listCollections()).filter(c => c.id !== 'members');
         for (const c of parts) await db.recursiveDelete(c);
         await db.doc(`publicClubs/${org.id}`).delete();
+        await db.doc(`forumBlocks/${org.id}`).delete();
         for (const o of others) await o.ref.delete();
         await org.delete();
       }
@@ -229,6 +277,10 @@ async function answer(q, r) {
     if (!signedIn(q)) throw new Say('Sign in again.', 401);
     return list();
   }
+  if (q.method === 'GET' && path === '/api/forum') {
+    if (!signedIn(q)) throw new Say('Sign in again.', 401);
+    return forum();
+  }
   if (q.method !== 'POST' || !path.startsWith('/api/')) throw new Say('Not found.', 404);
   if (q.headers.origin !== `http://${q.headers.host}`) throw new Say('Not allowed.', 403);
   const body = await bodyOf(q);
@@ -244,7 +296,7 @@ async function answer(q, r) {
   if (what === 'logout') { sessions.delete(tokenOf(q)); return {}; }
   if (!Object.hasOwn(ACTIONS, what)) throw new Say('Not found.', 404);
   const done = (await ACTIONS[what](body)) ?? {};
-  console.log(`${new Date().toISOString()}  ${what}  ${body.email || body.uid || body.org || ''}${'on' in body ? `  ${body.on ? 'on' : 'off'}` : ''}${body.kind ? `  ${body.kind}` : ''}`);
+  console.log(`${new Date().toISOString()}  ${what}  ${body.email || body.uid || body.org || [body.kind, body.topic, body.post].filter(Boolean).join('/') || ''}${'on' in body ? `  ${body.on ? 'on' : 'off'}` : ''}${body.kind && !body.topic ? `  ${body.kind}` : ''}`);
   return done;
 }
 
