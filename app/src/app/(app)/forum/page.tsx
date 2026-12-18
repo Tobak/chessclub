@@ -3,7 +3,7 @@ import { MessageSquare, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { TopicDialog, when } from '@/components/forum';
+import { AdminTag, TopicDialog, when } from '@/components/forum';
 import { useSession } from '@/components/session';
 import { Panel } from '@/components/ui';
 import { useBlocked, useTopics } from '@/lib/forum';
@@ -33,9 +33,9 @@ export default function Forum() {
               : <ul className="list">{list.map(x => (
                 <li key={x.id}>
                   <div className="grow"><Link href={`/topic?id=${x.id}`} prefetch={false}><strong>{x.title}</strong></Link>
-                    <div className="small muted">{[x.club, x.by, when(x.at)].join(', ')}</div></div>
+                    <div className="small muted row">{x.admin && <AdminTag />}{(x.admin ? [when(x.at)] : [x.club, x.by, when(x.at)]).join(', ')}</div></div>
                   <span className="small muted num" title={t('Latest reply')}>{x.replies > 0 && when(x.lastAt)}</span>
-                  <span className={`tag ${x.replies ? '' : 'grey'}`}><MessageSquare size={13} aria-hidden style={{ marginRight: '.3rem' }} />{tn(x.replies, 'One reply', '{n} replies')}</span>
+                  <span className={`tag ${x.replies ? '' : 'grey'}`}><MessageSquare size={13} aria-hidden style={{ marginRight: '.3rem' }} />{x.replies ? tn(x.replies, 'One reply', '{n} replies') : t('No replies')}</span>
                 </li>))}</ul>}
         {more && <div className="body"><button type="button" className="btn" onClick={() => setPages(pages + 1)}>{t('Older topics')}</button></div>}
       </Panel>

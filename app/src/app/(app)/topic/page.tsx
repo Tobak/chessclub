@@ -3,7 +3,7 @@ import { Pencil, Send, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { byline, PostDialog, TopicDialog } from '@/components/forum';
+import { AdminTag, byline, PostDialog, TopicDialog } from '@/components/forum';
 import { useSession } from '@/components/session';
 import { confirm, Panel, toast } from '@/components/ui';
 import { deletePost, deleteTopic, reply, TEXT_MAX, useBlocked, useTopic, type Post } from '@/lib/forum';
@@ -22,7 +22,7 @@ export default function TopicPage() {
   if (topic === undefined) return <p className="muted">{t('Loading…')}</p>;
   if (!topic) return <p className="muted">{t('This topic is not here any more.')} <Link href="/forum">{t('Back to the forum')}</Link></p>;
   const write = canEdit && !blocked;
-  const mine = (x: { byId: string }) => write && x.byId === me.id;
+  const mine = (x: { byId: string; admin?: boolean }) => write && !x.admin && x.byId === me.id;
   const send = () => {
     if (!text.trim()) return;
     reply(org, me, topic.id, text);
@@ -46,13 +46,13 @@ export default function TopicPage() {
         {mine(topic) && topic.replies === 0 && <button type="button" className="btn danger" onClick={() => void dropTopic()}><Trash2 size={16} aria-hidden />{t('Delete')}</button>}
       </div>
       <article className="panel post" style={{ marginBottom: '1rem' }}>
-        <p className="small muted">{byline(topic)}</p>
+        <p className="small muted row">{topic.admin && <AdminTag />}{byline(topic)}</p>
         <p className="pre">{topic.text}</p>
       </article>
       <Panel title={tn(posts.length, 'One reply', '{n} replies')}>
         {posts.length ? <ul className="list posts">{posts.map(p => (
           <li key={p.id}>
-            <div className="grow"><p className="small muted">{byline(p)}</p><p className="pre">{p.text}</p></div>
+            <div className="grow"><p className="small muted row">{p.admin && <AdminTag />}{byline(p)}</p><p className="pre">{p.text}</p></div>
             {mine(p) && <>
               <button type="button" className="icon" aria-label={t('Edit reply')} title={t('Edit reply')} onClick={() => setOpen(p)}><Pencil size={16} /></button>
               <button type="button" className="icon" aria-label={t('Delete reply')} title={t('Delete reply')} onClick={() => void dropPost(p)}><Trash2 size={16} /></button></>}

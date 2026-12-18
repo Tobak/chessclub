@@ -298,7 +298,7 @@ export const el = {
   'Delete this topic?': 'Διαγραφή του θέματος;', 'Delete this reply?': 'Διαγραφή της απάντησης;',
   'It is gone for every club. This cannot be undone.': 'Χάνεται για όλους τους συλλόγους. Δεν αναιρείται.',
   'Edit reply': 'Επεξεργασία απάντησης', 'Delete reply': 'Διαγραφή απάντησης', 'Save reply': 'Αποθήκευση απάντησης', 'Reply saved': 'Η απάντηση αποθηκεύτηκε',
-  'No replies yet.': 'Καμία απάντηση ακόμη.', 'Your reply': 'Η απάντησή σας', 'Reply': 'Απάντηση',
+  'No replies yet.': 'Καμία απάντηση ακόμη.', 'Administrator': 'Διαχειριστής', 'No replies': 'Καμία απάντηση', 'Your reply': 'Η απάντησή σας', 'Reply': 'Απάντηση',
   // The guide: app/(app)/howto, lib/howto.ts
   'How to': 'Οδηγίες', 'Topics': 'Θέματα', 'Open this page': 'Άνοιγμα της σελίδας', 'See it larger': 'Σε μεγαλύτερο μέγεθος', 'Picture': 'Εικόνα',
   // Kinds of club and their modules: lib/kinds.ts

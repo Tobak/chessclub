@@ -62,7 +62,7 @@ const club = await read(`orgs/${org}`);
 const me = await read(`orgs/${org}/members/${uid}`);
 const LINK = 'demoSignupLinkBlitz00001'; // the demo event's sign-up page: publicEvents/{LINK}
 // The forum the chess clubs share: topic ids and how many replies each has. The other clubs do not exist.
-const FORUM = [['match', 3], ['swiss', 2], ['clocks', 0]];
+const FORUM = [['match', 3], ['swiss', 2], ['clocks', 0], ['welcome', 1]];
 const COLLECTIONS = ['players', 'charges', 'money', 'items', 'events', 'games', 'tournaments', 'grades', 'attendance'];
 
 if (remove) {
@@ -191,6 +191,9 @@ forum('match', them, 'Φιλικός αγώνας ομάδων τον Μάρτι
 forum('swiss', others, 'Ελβετικό με 30 παίκτες: πόσους γύρους;', 'Κάνουμε πρώτη φορά ανοιχτό τουρνουά. Τι προτείνετε για ένα Σαββατοκύριακο;', ago(9), [
   [them, 'Εμείς κάνουμε 5 γύρους, 60 λεπτά + 30 δευτερόλεπτα.', ago(8)],
   [us, 'Συμφωνώ με 5. Η εφαρμογή βγάζει τα ζευγάρια μόνη της.', ago(8, 21)]]);
+const admin = { orgId: 'admin', club: 'Administrator', by: 'Administrator', byId: 'demo-admin', admin: true };
+forum('welcome', admin, 'Καλώς ήρθατε στο φόρουμ', 'Εδώ μιλούν μεταξύ τους οι σκακιστικοί όμιλοι. Γράψτε μας εδώ για ό,τι θέλετε στην εφαρμογή.', ago(13), [
+  [them, 'Ευχαριστούμε! Ωραία ιδέα.', ago(13, 21)]]);
 forum('clocks', them, 'Δίνουμε 4 παλιά αναλογικά χρονόμετρα', 'Λειτουργούν όλα. Όποιος σύλλογος τα θέλει, ας γράψει εδώ.', ago(12), []);
 
 const count = writes.length;

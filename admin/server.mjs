@@ -145,7 +145,16 @@ async function target(uid) {
 const idOf = (v, what) => { const id = text(v, 128); if (!id || id.includes('/')) throw new Say(`No such ${what}.`); return id; };
 const forumOf = kind => { if (!Object.hasOwn(KINDS, kind)) throw new Say('No such forum.'); return db.collection(`forums/${kind}/topics`); };
 const when = v => v?.toDate?.().toISOString() ?? null;
-const said = d => { const x = d.data(); return { id: d.id, text: x.text, club: x.club, orgId: x.orgId, by: x.by, at: when(x.at), edited: !!x.editedAt }; };
+const said = d => { const x = d.data(); return { id: d.id, text: x.text, club: x.club, orgId: x.orgId, by: x.by, byId: x.byId, admin: x.admin === true, at: when(x.at), edited: !!x.editedAt }; };
+/** The email of each writer's account, from Auth: the forum itself keeps only the name. null: the account is gone. */
+async function withEmails(list) {
+  const uids = [...new Set(list.map(x => x.byId).filter(u => typeof u === 'string' && u))];
+  const emails = new Map();
+  for (let i = 0; i < uids.length; i += 100) {
+    for (const u of (await auth.getUsers(uids.slice(i, i + 100).map(uid => ({ uid })))).users) emails.set(u.uid, u.email ?? null);
+  }
+  return list.map(x => ({ ...x, email: emails.get(x.byId) ?? null }));
+}
 
 /** The latest topics of every kind, and the clubs that are blocked. */
 async function forum() {
@@ -157,7 +166,7 @@ async function forum() {
   const blocks = await db.collection('forumBlocks').get();
   const names = blocks.empty ? [] : await db.getAll(...blocks.docs.map(d => db.doc(`orgs/${d.id}`)), { fieldMask: ['name'] });
   return {
-    topics: topics.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
+    topics: (await withEmails(topics)).sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
     blocked: blocks.docs.map((d, i) => ({ org: d.id, name: names[i]?.data()?.name ?? '(deleted club)', at: when(d.data().at) })),
   };
 }
@@ -194,7 +203,31 @@ const ACTIONS = {
   /** A topic's replies, oldest first. */
   async posts({ kind, topic }) {
     const got = await forumOf(kind).doc(idOf(topic, 'topic')).collection('posts').orderBy('at').get();
-    return { posts: got.docs.map(said) };
+    return { posts: await withEmails(got.docs.map(said)) };
+  },
+  /**
+   * Writes in the forum as "Administrator": a new topic when there is a title, else a reply to `topic`.
+   * The app shows it marked as the administrator's; the rules let nobody else write with that mark.
+   */
+  async say({ kind, topic, title, text: words }) {
+    const topics = forumOf(kind);
+    const body = text(words, 5000);
+    if (!body) throw new Say('Write a message first.');
+    const me = { orgId: 'admin', club: 'Administrator', by: 'Administrator', byId: (await auth.getUserByEmail(ADMIN)).uid, admin: true, editedAt: null };
+    const now = FieldValue.serverTimestamp();
+    if (!topic) {
+      const heading = text(title, 200);
+      if (!heading) throw new Say('Give the topic a title.');
+      await topics.add({ ...me, title: heading, text: body, at: now, lastAt: now, replies: 0, lastPostId: null });
+      return;
+    }
+    const ref = topics.doc(idOf(topic, 'topic'));
+    const post = ref.collection('posts').doc();
+    await db.runTransaction(async x => {
+      if (!(await x.get(ref)).exists) throw new Say('That topic is not there any more. Refresh the list.');
+      x.create(post, { ...me, text: body, at: now });
+      x.update(ref, { replies: FieldValue.increment(1), lastAt: now, lastPostId: post.id });
+    });
   },
   /** A reply, or a whole topic with its replies. */
   async unpost({ kind, topic, post }) {

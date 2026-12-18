@@ -1,7 +1,7 @@
 # Chess Club admin
 
 Manages the accounts of Chess Club: list, create, allow to start a club, disable, delete, reset a password, log in as
-somebody. It runs on this computer only, at http://localhost:4720, and only greyhatt@gmail.com can sign in to it.
+somebody. It also keeps the forum between clubs in order. It runs on this computer only, at http://localhost:4720, and only greyhatt@gmail.com can sign in to it.
 
 ## The first time
 
@@ -35,4 +35,11 @@ of its own.
 - Deleting an owner keeps their club unless the box is ticked. Neither can be undone.
 - Each time the list is loaded it reads one document per club, member and allowed founder, out of the free 50,000 a
   day.
+- *Forum*, under the users: the latest 50 topics of each kind of club. *Read* shows a topic with its replies, each with the writer's account email, and each of
+  which can be deleted there; *Delete* takes a whole topic with its replies. *Block* stops a club from writing in the
+  forum: it can still read it, and the app tells it so. What it wrote stays until you delete it. Authors can only
+  remove their own words, and not a topic others have replied to: that is left to you. Deleting a club unblocks it.
+- *New topic as Administrator*, and the reply box under *Read*, write in the forum signed "Administrator", with a mark in
+  the app that nobody else can use. Clubs can reply; only you can delete it, here.
+- Loading the forum reads one document per topic shown and per blocked club; *Read* one per reply.
 - Port 4720: next to the Easycust admin (4700) and clear of the emulators' 4710.

@@ -190,7 +190,9 @@ function remove(u) {
 // The clubs of one kind write to each other. Authors remove only their own words; the rest is done here.
 let forum = { topics: [], blocked: [] };
 const time = s => (s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-const signed = x => `${x.by}, ${x.club}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
+const signed = x => `${x.admin ? 'Administrator (you)' : `${x.by} (${x.email ?? 'account deleted'}), ${x.club}`}, ${time(x.at)}${x.edited ? ', edited' : ''}`;
+/** What the administrator writes, as clubs see it: signed "Administrator". */
+const message = (rows = 6) => h('label', {}, 'Message, signed “Administrator”', h('textarea', { name: 'text', required: true, maxLength: 5000, rows }));
 const isBlocked = org => forum.blocked.some(b => b.org === org);
 
 async function loadForum() {
@@ -213,10 +215,10 @@ function topicRow(x) {
     h('td', {}, K.kinds[x.kind]?.name ?? x.kind), h('td', {}, String(x.replies)), h('td', { className: 'date' }, time(x.lastAt)),
     h('td', {}, h('div', { className: 'acts' },
       b('Read', e => run(e, () => read(x))),
-      !isBlocked(x.orgId) && b(`Block ${x.club}`, () => block(x)),
+      !x.admin && !isBlocked(x.orgId) && b(`Block ${x.club}`, () => block(x)),
       b('Delete', () => dropTopic(x), 'danger'))));
 }
-/** The topic and its replies, each of which can be deleted here. */
+/** The topic and its replies, each of which can be deleted here, and a reply as the administrator. */
 async function read(x) {
   const { posts } = await call('posts', { kind: x.kind, topic: x.id });
   const list = h('div', { className: 'posts' }, ...posts.map(r => {
@@ -226,8 +228,21 @@ async function read(x) {
     return box;
   }));
   ask({
-    title: x.title, yes: 'Close',
-    body: [p(signed(x), 'muted small'), p(x.text, 'said'), h('h2', {}, `${posts.length} ${posts.length === 1 ? 'reply' : 'replies'}`), posts.length ? list : p('None.', 'muted')],
+    title: x.title, yes: 'Reply as Administrator',
+    body: [p(signed(x), 'muted small'), p(x.text, 'said'), h('h2', {}, `${posts.length} ${posts.length === 1 ? 'reply' : 'replies'}`), posts.length ? list : p('None.', 'muted'), message(4)],
+    work: async f => { await call('say', { kind: x.kind, topic: x.id, text: f.text.value }); await loadForum(); },
+  });
+}
+/** A new topic, in the forum of one kind of club. */
+function startTopic() {
+  ask({
+    title: 'New topic as Administrator', yes: 'Post topic',
+    body: [
+      h('label', {}, 'Forum', h('select', { name: 'kind' }, ...Object.entries(K.kinds).map(([id, k]) => h('option', { value: id, textContent: k.name })))),
+      h('label', {}, 'Title', h('input', { name: 'title', required: true, maxLength: 200, autocomplete: 'off' })),
+      message(),
+      p('Every club of that kind reads it. Clubs can reply; only you can change or delete it, here.', 'muted small')],
+    work: async f => { await call('say', { kind: f.kind.value, title: f.title.value, text: f.text.value }); await loadForum(); },
   });
 }
 function dropTopic(x) {
@@ -262,4 +277,5 @@ $('cancel').onclick = () => $('dialog').close();
 $('dialog').onclose = () => $('dialogBody').replaceChildren(); // passwords and links do not linger
 $('search').oninput = draw;
 $('forumRefresh').onclick = () => run($('forumRefresh'), loadForum);
+$('forumNew').onclick = startTopic;
 open().catch(e => fail(e));

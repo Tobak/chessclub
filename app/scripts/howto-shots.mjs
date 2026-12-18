@@ -82,7 +82,7 @@ export const SHOTS = {
     marks: (p, L) => [p.locator('.head select'), figure(p, L('Income')), panel(p, L('By month')).locator('h2'), btn(p, L('Print')), btn(p, L('Export'))],
   },
   forum: {
-    go: async p => { await p.goto('/forum'); await p.locator('section.panel .list li').nth(2).waitFor(); },
+    go: async p => { await p.goto('/forum'); await p.locator('section.panel .list li').nth(3).waitFor(); },
     marks: (p, L) => [nav(p, L('Forum')), btn(p, L('New topic')), p.locator('section.panel .list li').first().getByRole('link'), null, null],
   },
   kind: {

@@ -55,6 +55,18 @@ them to the event, matched to a member by phone or name (`lib/signup.ts`), or as
 Anybody with the link can send a sign-up: the rules check its shape, not who sent it, so a leaked link can bring
 nonsense to dismiss, never anything else. *Stop the link* ends it.
 
+## The forum between clubs
+
+`/forum` is where the clubs of one kind talk to each other: chess clubs with chess clubs, hiking clubs with hiking
+clubs. Everybody in such a club reads it; owners and staff write, and every topic and reply carries the club's name and
+the writer's, as they are at that moment (the rules check both, so nobody writes as another club). It lives in
+`forums/{kind}/topics/{id}` and `.../posts/{id}`, outside the club, and unlike the club's records it is read live, a
+page at a time, not kept whole on every device (`src/lib/forum.ts`).
+
+Authors change or delete their own words. A topic with replies stays: the replies are other people's. Everything else
+is the administrator's, in the admin panel (`../admin`): reading, deleting any topic or reply, and blocking a club,
+which then still reads but writes nothing (`forumBlocks/{org}`).
+
 ## How the money works
 
 - Amounts are whole cents everywhere; `src/lib/money.ts` writes them out.

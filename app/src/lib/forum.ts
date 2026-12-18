@@ -17,7 +17,11 @@ import type { Member, Org } from './types';
  * firestore.rules check all of it.
  */
 
-interface Signed { orgId: string; club: string; by: string; byId: string; at: Timestamp | null; editedAt: Timestamp | null }
+interface Signed {
+  orgId: string; club: string; by: string; byId: string; at: Timestamp | null; editedAt: Timestamp | null;
+  /** Written by the administrator, from the admin panel: shown as such, and only changed there. */
+  admin?: boolean;
+}
 export interface Topic extends Signed {
   id: string;
   title: string;

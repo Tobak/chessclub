@@ -12,7 +12,10 @@ export const when = (at: Timestamp | null | undefined) =>
   at ? new Date(at.seconds * 1000).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
 /** "Name, Club, 3 Dec 2026 19:40, edited" */
-export const byline = (x: Topic | Post) => [x.by, x.club, when(x.at), x.editedAt && t('edited')].filter(Boolean).join(', ');
+export const byline = (x: Topic | Post) => [...(x.admin ? [] : [x.by, x.club]), when(x.at), x.editedAt && t('edited')].filter(Boolean).join(', ');
+
+/** The mark on what the administrator wrote. Nobody else can write with it. */
+export const AdminTag = () => <span className="tag gold">{t('Administrator')}</span>;
 
 /** A new topic, or its author changing one. `onDone` gets the topic's id. */
 export function TopicDialog({ topic, onClose, onDone }: { topic?: Topic; onClose: () => void; onDone?: (id: string) => void }) {

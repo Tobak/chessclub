@@ -124,7 +124,8 @@ test('deletes an account, and its club only when told to', async () => {
 test('reads the forum, deletes replies and topics, blocks a club', async () => {
   const [fay, gil] = [await make('fay'), await make('gil')];
   await club('f', fay, gil);
-  const signed = (by, at) => ({ orgId: 'f', club: 'Club f', by, byId: by, at, text: `From ${by}` });
+  const uids = { fay: fay.uid, gil: gil.uid };
+  const signed = (by, at) => ({ orgId: 'f', club: 'Club f', by, byId: uids[by] ?? by, at, text: `From ${by}` });
   await store('forums/chess/topics/t', { ...signed('fay', new Date(1)), title: 'Team match?', replies: 2, lastAt: new Date(3) });
   await store('forums/chess/topics/t/posts/a', signed('gil', new Date(2)));
   await store('forums/chess/topics/t/posts/b', signed('fay', new Date(3)));
@@ -133,10 +134,22 @@ test('reads the forum, deletes replies and topics, blocks a club', async () => {
   const { topics, blocked } = (await call('forum')).json;
   assert.deepEqual(topics.map(x => [x.kind, x.id, x.title, x.replies]), [['hiking', 'u', 'Old one', 0], ['chess', 't', 'Team match?', 2]]);
   assert.deepEqual(blocked, []);
-  assert.deepEqual((await call('posts', { kind: 'chess', topic: 't' })).json.posts.map(r => [r.id, r.by]), [['a', 'gil'], ['b', 'fay']]);
+  assert.deepEqual((await call('posts', { kind: 'chess', topic: 't' })).json.posts.map(r => [r.id, r.by, r.email]), [['a', 'gil', 'gil@x.test'], ['b', 'fay', 'fay@x.test']]);
+  assert.equal(topics[0].email, 'fay@x.test');
   assert.equal((await call('posts', { kind: 'football', topic: 't' })).status, 400);
   assert.equal((await call('posts', { kind: 'chess', topic: '../x' })).status, 400);
 
+  assert.equal((await call('say', { kind: 'chess', topic: 't', text: 'Please keep it friendly.' })).status, 200);
+  const mine = (await call('posts', { kind: 'chess', topic: 't' })).json.posts.at(-1);
+  assert.deepEqual([mine.admin, mine.by, mine.text, mine.email], [true, 'Administrator', 'Please keep it friendly.', 'greyhatt@gmail.com']);
+  assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '3');
+  assert.equal((await call('say', { kind: 'chess', topic: 't', text: '  ' })).status, 400);
+  assert.equal((await call('say', { kind: 'chess', topic: 'nope', text: 'Hi' })).status, 400);
+  assert.equal((await call('say', { kind: 'band', text: 'No title' })).status, 400);
+  assert.equal((await call('say', { kind: 'band', title: 'Welcome', text: 'Ask here.' })).status, 200);
+  const news = (await call('forum')).json.topics.find(x => x.kind === 'band');
+  assert.deepEqual([news.title, news.admin, news.replies, news.by], ['Welcome', true, 0, 'Administrator']);
+  assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: mine.id })).status, 200);
   assert.equal((await call('unpost', { kind: 'chess', topic: 't', post: 'a' })).status, 200);
   assert.equal(await there('forums/chess/topics/t/posts/a'), false);
   assert.equal((await fields('forums/chess/topics/t')).replies.integerValue, '1');

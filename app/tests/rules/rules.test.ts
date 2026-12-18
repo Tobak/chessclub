@@ -352,6 +352,17 @@ describe('the forum between clubs', () => {
     await assertFails(deleteDoc(doc(as('pia'), 'forums/chess/topics/t')));
     await assertSucceeds(deleteDoc(doc(as('sam'), 'forums/chess/topics/t')));
   });
+  test('only the admin panel writes as the administrator; clubs reply to it', async () => {
+    await assertFails(start('sam', { ...topic(), admin: true }));
+    await assertFails(start('sam', { ...topic(), admin: false }));
+    await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'forums/chess/topics/t'),
+      { ...topic(), orgId: 'admin', club: 'Administrator', by: 'Administrator', byId: 'root', admin: true, at: Timestamp.now(), lastAt: Timestamp.now() }));
+    await assertSucceeds(getDocs(collection(as('vic'), 'forums/chess/topics')));
+    await assertSucceeds(answer('pia', 'p', 'Other club'));
+    await assertFails(updateDoc(doc(as('pia'), 'forums/chess/topics/t'), { admin: false, replies: increment(1) }));
+    await assertFails(updateDoc(doc(as('sam'), 'forums/chess/topics/t'), { text: 'Mine now', editedAt: now() }));
+    await assertFails(deleteDoc(doc(as('sam'), 'forums/chess/topics/t')));
+  });
   test('a club the administrator blocked reads, and writes nothing', async () => {
     await assertSucceeds(start('sam'));
     await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'forumBlocks/p'), { at: Timestamp.now() }));

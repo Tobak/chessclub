@@ -209,7 +209,7 @@ export const TOPICS: Topic[] = [
     title: { el: 'Φόρουμ συλλόγων', en: 'The clubs’ forum' },
     intro: { el: 'Εδώ μιλάτε με τους άλλους συλλόγους του ίδιου είδους που χρησιμοποιούν την εφαρμογή, π.χ. για ένα φιλικό ή ένα κοινό τουρνουά. Όλοι στην ομάδα το διαβάζουν· γράφουν ο ιδιοκτήτης και όσοι μπορούν να κάνουν αλλαγές.', en: 'Talk with the other clubs of your kind that use the app, such as about a friendly match or a shared tournament. Everybody in the team reads it; the owner and those who can edit write.' },
     steps: [
-      { el: 'Ανοίξτε το [[Forum]] από το μενού. Βλέπετε μόνο συλλόγους του δικού σας είδους, με τα πιο πρόσφατα θέματα πρώτα.', en: 'Open [[Forum]] from the menu. You only see clubs of your own kind, the latest topics first.' },
+      { el: 'Ανοίξτε το [[Forum]] από το μενού. Βλέπετε μόνο συλλόγους του δικού σας είδους, με τα πιο πρόσφατα θέματα πρώτα. Ό,τι γράφουμε εμείς έχει την ένδειξη [[Administrator]].', en: 'Open [[Forum]] from the menu. You only see clubs of your own kind, the latest topics first. What we write is marked [[Administrator]].' },
       { el: 'Πατήστε [[New topic]], γράψτε τίτλο και μήνυμα και πατήστε [[Post topic]]. Φαίνεται με το όνομά σας και του συλλόγου σας.', en: 'Press [[New topic]], give it a title and a message, and press [[Post topic]]. It shows your name and your club’s.' },
       { el: 'Πατήστε ένα θέμα για να το διαβάσετε μαζί με τις απαντήσεις.', en: 'Press a topic to read it with its replies.' },
       { el: 'Γράψτε στο [[Your reply]] και πατήστε [[Reply]].', en: 'Type under [[Your reply]] and press [[Reply]].' },
