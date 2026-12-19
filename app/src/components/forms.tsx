@@ -1,5 +1,5 @@
 'use client';
-import { Printer, Trash2, Undo2 } from 'lucide-react';
+import { Plus, Printer, Trash2, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { by, cancelCharge, cancelEntry } from '@/lib/actions';
@@ -9,7 +9,7 @@ import { fromCents, money, toCents } from '@/lib/money';
 import { START } from '@/lib/rating';
 import { Changes, create, remove, update, useRecords } from '@/lib/store';
 import { matches } from '@/lib/text';
-import { CONDITIONS, EXPENSES, FEES, INCOME, MOVE, REFUND, type Charge, type ClubEvent, type Entry, type Game, type Item, type Player, type Purse, type Result } from '@/lib/types';
+import { CONDITIONS, EXPENSES, FEES, INCOME, MOVE, REFUND, type Charge, type ClubEvent, type Entry, type Game, type Item, type Loan, loansOf, type Player, type Purse, type Result } from '@/lib/types';
 import { PlayerLink } from './bits';
 import { DateField } from './date';
 import { useSession } from './session';
@@ -222,16 +222,31 @@ export function ItemDialog({ item, onClose }: { item?: Item; onClose: () => void
   const { org, me, canEdit } = useSession();
   const kinds = KINDS[kindOf(org)];
   const { f, put, bind } = useForm(() => {
-    const x = item ?? { name: '', kind: kinds.items[0] as string, qty: 1, place: '', condition: CONDITIONS[0] as string, boughtOn: today() as string | null, lentTo: null as string | null, notes: '', size: '' };
-    return { name: x.name, kind: x.kind, place: x.place, condition: x.condition, boughtOn: x.boughtOn, lentTo: x.lentTo, notes: x.notes, qty: String(x.qty), size: x.size ?? '', price: '', party: '', ref: '', purse: 'cash' as Purse, payer: '' };
+    const x = item ?? { name: '', kind: kinds.items[0] as string, qty: 1, place: '', condition: CONDITIONS[0] as string, boughtOn: today() as string | null, notes: '', size: '' };
+    return { name: x.name, kind: x.kind, place: x.place, condition: x.condition, boughtOn: x.boughtOn, notes: x.notes, qty: String(x.qty), size: x.size ?? '', price: '', party: '', ref: '', purse: 'cash' as Purse, payer: '',
+      loans: (item ? loansOf(item) : []).map(l => ({ to: l.to as string | null, qty: String(l.qty) })) };
   });
+  const members = useRecords('players');
+  const qty = Math.max(0, Math.round(Number(f.qty)) || 0);
+  // One line a member: the same member twice is one loan of both.
+  const loans: Loan[] = [];
+  for (const l of f.loans) {
+    const n = Math.max(0, Math.round(Number(l.qty)) || 0);
+    if (!l.to || !n) continue;
+    const had = loans.find(x => x.to === l.to);
+    if (had) had.qty += n;
+    else loans.push({ to: l.to, qty: n, on: (item && loansOf(item).find(x => x.to === l.to)?.on) || today() });
+  }
+  const lent = loans.reduce((n, l) => n + l.qty, 0);
+  const putLoan = (i: number, more: Partial<(typeof f.loans)[number]>) => put({ loans: f.loans.map((l, j) => (i === j ? { ...l, ...more } : l)) });
   const sized = kinds.sizes || !!item?.size;
   const [buying, setBuying] = useState(!item);
   const save = () => {
     if (!f.name.trim() || !canEdit) return;
+    if (lent > qty) return toast(t('{n} are lent out, more than the club has.', { n: lent }), 'bad');
     const data = {
-      name: f.name.trim(), kind: f.kind, qty: Math.max(0, Math.round(Number(f.qty)) || 0), place: f.place.trim(), condition: f.condition, boughtOn: f.boughtOn || null,
-      lentTo: f.lentTo, lentOn: f.lentTo ? (item && f.lentTo === item.lentTo ? item.lentOn : today()) : null, notes: f.notes,
+      name: f.name.trim(), kind: f.kind, qty, place: f.place.trim(), condition: f.condition, boughtOn: f.boughtOn || null,
+      lentTo: null, lentOn: null, loans, notes: f.notes,
       ...(sized ? { size: f.size.trim() } : {}),
     };
     const c = new Changes();
@@ -278,7 +293,22 @@ export function ItemDialog({ item, onClose }: { item?: Item; onClose: () => void
         </div>
         <PlayerSelect label={t('Who paid')} none={t('The club')} value={f.payer || null} onChange={id => put({ payer: id ?? '' })} />
       </>}
-      {item && <PlayerSelect label={t('Lent to')} none={t('Nobody')} value={f.lentTo} onChange={lentTo => put({ lentTo })} />}
+      {item && <div className="stack loans">
+        <div className="row"><strong className="small grow">{t('Lent to')}</strong>
+          {lent > 0 && <span className={`small ${lent > qty ? 'bad' : 'muted'}`}>{t('{n} of {all} lent out', { n: lent, all: qty })}</span>}</div>
+        {f.loans.map((l, i) => {
+          const who = members.list.filter(p => p.active || p.id === l.to).sort((a, b) => a.name.localeCompare(b.name));
+          return <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
+            <select className="grow" aria-label={t('Lent to')} value={l.to ?? ''} onChange={e => putLoan(i, { to: e.target.value || null })}>
+              <option value="">{t('Choose a member')}</option>{who.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <input type="number" min={1} max={100000} step={1} style={{ width: '6rem' }} aria-label={t('How many')} value={l.qty} onChange={e => putLoan(i, { qty: e.target.value })} />
+            <button type="button" className="icon" aria-label={t('Remove {name}', { name: members.byId.get(l.to ?? '')?.name ?? '' })} onClick={() => put({ loans: f.loans.filter((_, j) => j !== i) })}><Trash2 size={16} /></button>
+          </div>;
+        })}
+        {!f.loans.length && <p className="small muted">{t('Nobody')}</p>}
+        <div><button type="button" className="btn" disabled={f.loans.length >= 100 || lent >= qty} onClick={() => put({ loans: [...f.loans, { to: null, qty: String(Math.max(1, qty - lent)) }] })}>
+          <Plus size={16} aria-hidden />{t('Lend to a member')}</button></div>
+      </div>}
       <Field label={t('Notes')}><textarea maxLength={5000} {...bind('notes')} /></Field>
     </Modal>
   );

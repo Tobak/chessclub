@@ -11,7 +11,7 @@ import { money } from '@/lib/money';
 import { useQuery } from '@/lib/query';
 import { useRecords } from '@/lib/store';
 import { matches } from '@/lib/text';
-import type { Entry, Item } from '@/lib/types';
+import { loansOf, type Entry, type Item } from '@/lib/types';
 import { KINDS, kindOf } from '@/lib/kinds';
 import { say, t, useLang } from '@/lib/i18n';
 
@@ -30,12 +30,12 @@ export default function Equipment() {
   const kinds = [...k.items, ...new Set(list.map(x => x.kind).filter(x => !(k.items as string[]).includes(x)))];
   const sized = k.sizes || list.some(x => x.size);
   const cost = (x: Item) => { const m = ledger.get(x.entryId ?? ''); return m && !m.void ? m : undefined; };
-  const shown = list.filter(x => (!kind || x.kind === kind) && (!show || (show === 'lent' ? !!x.lentTo : x.condition !== 'Good')) && (!q || matches(q, x.name, x.place, x.notes)))
+  const shown = list.filter(x => (!kind || x.kind === kind) && (!show || (show === 'lent' ? loansOf(x).length > 0 : x.condition !== 'Good')) && (!q || matches(q, x.name, x.place, x.notes)))
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   const { n, more } = useMore(shown.length, [q, kind, show].join('|'));
   const save = () => download(`equipment-${today()}.csv`, toCsv([
     [t('What it is'), t('Kind'), ...(sized ? [t('Size')] : []), t('How many'), t('Condition'), t('Where it is kept'), t('Lent to'), t('Bought on'), t('Cost')],
-    ...shown.map(x => { const m = cost(x); return [x.name, say(x.kind), ...(sized ? [x.size ?? ''] : []), x.qty, say(x.condition), x.place, players.get(x.lentTo ?? '')?.name, x.boughtOn, m ? (m.cents / 100).toFixed(2) : '']; }),
+    ...shown.map(x => { const m = cost(x); return [x.name, say(x.kind), ...(sized ? [x.size ?? ''] : []), x.qty, say(x.condition), x.place, loansOf(x).map(l => `${players.get(l.to)?.name ?? ''} (${l.qty})`).join('; '), x.boughtOn, m ? (m.cents / 100).toFixed(2) : '']; }),
   ]), 'text/csv');
   return (
     <>
@@ -59,7 +59,8 @@ export default function Equipment() {
               <tr key={x.id}>
                 <td><button type="button" className="link" onClick={() => setOpen(x)}>{x.name}</button></td><td>{say(x.kind)}</td>{sized && <td>{x.size}</td>}<td className="right num">{x.qty}</td>
                 <td><span className={`tag ${x.condition === 'Good' ? 'green' : x.condition === 'Broken' ? 'red' : 'gold'}`}>{say(x.condition)}</span></td><td>{x.place}</td>
-                <td>{x.lentTo && <><PlayerLink id={x.lentTo} />{x.lentOn && <div className="small muted">{t('since {date}', { date: longDate(x.lentOn) })}</div>}</>}</td>
+                <td>{loansOf(x).map(l => <div key={l.to}><PlayerLink id={l.to} />{x.qty > 1 && <span className="num"> × {l.qty}</span>}
+                  {l.on && <div className="small muted">{t('since {date}', { date: longDate(l.on) })}</div>}</div>)}</td>
                 <td className="right num">{m && <button type="button" className="link" onClick={() => setEntry(m)}>{money(m.cents, org.currency)}</button>}</td>
               </tr>
             );

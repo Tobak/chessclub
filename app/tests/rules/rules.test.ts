@@ -82,6 +82,8 @@ describe('records', () => {
     const item = { name: 'Clock', kind: 'Clock', qty: 2, place: '', condition: 'Good', boughtOn: null, entryId: null, lentTo: null, lentOn: null, notes: '' };
     await assertSucceeds(setDoc(doc(db, 'orgs/o/items/i'), stamped(item)));
     await assertFails(setDoc(doc(db, 'orgs/o/items/j'), stamped({ ...item, qty: -1 })));
+    await assertSucceeds(setDoc(doc(db, 'orgs/o/items/k'), stamped({ ...item, loans: [{ to: 'p', qty: 1, on: '2026-01-01' }] })));
+    await assertFails(setDoc(doc(db, 'orgs/o/items/l'), stamped({ ...item, loans: 'p' })));
     await assertSucceeds(setDoc(doc(db, 'orgs/o/events/e'), stamped({ title: 'Night', kind: 'Club night', date: '2026-01-01', time: '', place: '', fee: 0, open: true, notes: '' })));
     const game = { whiteId: 'p', blackId: 'q', result: '1-0', date: '2026-01-01', eventId: null, rated: true };
     await assertSucceeds(setDoc(doc(db, 'orgs/o/games/g'), stamped(game)));

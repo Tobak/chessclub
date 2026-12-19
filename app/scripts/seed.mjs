@@ -128,7 +128,7 @@ entry('prizes', { kind: 'out', cents: 4350, date: day(-6), category: 'Prizes', t
 entry('move', { kind: 'move', cents: 10000, date: day(-20), category: 'Transfer' });
 
 const item = (id, data) => put('items', id, { place: 'Ντουλάπι Α', condition: 'Good', boughtOn: null, entryId: null, lentTo: null, lentOn: null, notes: '', ...data });
-item('clocks', { name: 'Ψηφιακό χρονόμετρο', kind: 'Clock', qty: 6, boughtOn: day(-35), entryId: clocks });
+item('clocks', { name: 'Ψηφιακό χρονόμετρο', kind: 'Clock', qty: 6, boughtOn: day(-35), entryId: clocks, loans: [{ to: people[1].id, qty: 2, on: day(-5) }, { to: people[3].id, qty: 1, on: day(-3) }] });
 item('boards', { name: 'Σκακιέρα βινυλίου', kind: 'Board', qty: 14 });
 item('pieces', { name: 'Σετ πιόνια', kind: 'Pieces', qty: 12, condition: 'Worn', notes: 'Λείπει ένας μαύρος ίππος' });
 item('book', { name: 'Βιβλίο φινάλε', kind: 'Book', qty: 1, place: '', lentTo: people[2].id, lentOn: day(-12) });

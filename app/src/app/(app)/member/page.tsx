@@ -18,7 +18,7 @@ import { useQuery } from '@/lib/query';
 import { inOrder } from '@/lib/rating';
 import { useRecords } from '@/lib/store';
 import { mailto, tel } from '@/lib/text';
-import { FEES, type Charge, type Entry, type Grade } from '@/lib/types';
+import { FEES, loansOf, type Charge, type Entry, type Grade } from '@/lib/types';
 import { t, useLang } from '@/lib/i18n';
 
 export default function MemberPage() {
@@ -29,7 +29,7 @@ export default function MemberPage() {
   const charges = useRecords('charges').list.filter(c => c.playerId === id).sort((a, b) => b.date.localeCompare(a.date) || b.due.localeCompare(a.due));
   const entries = useRecords('money').list.filter(m => m.playerId === id || m.paidBy === id).sort((a, b) => b.date.localeCompare(a.date));
   const games = useRecords('games').list.filter(g => g.whiteId === id || g.blackId === id).sort((a, b) => inOrder(b, a));
-  const items = useRecords('items').list.filter(x => x.lentTo === id);
+  const items = useRecords('items').list.flatMap(x => loansOf(x).filter(l => l.to === id).map(l => ({ ...x, lent: l.qty })));
   const allGrades = useRecords('grades').list;
   const sessions = useRecords('attendance').list;
   const [grading, setGrading] = useState<Grade | 'new' | null>(null);
@@ -107,7 +107,7 @@ export default function MemberPage() {
               <dt>{t('Fee')}</dt><dd>{org.plans.find(x => x.id === p.planId)?.name ?? t('Pays no regular fee')}</dd>
               {registers && <><dt>{t('Groups')}</dt><dd>{groups.map(g => g.name).join(', ') || t('None')}</dd></>}
               {plays && <><dt>{t('Public page')}</dt><dd>{p.listed ? t('Name shown') : t('Name not shown')}</dd></>}
-              {items.length > 0 && <><dt>{t('Has borrowed')}</dt><dd>{items.map(x => x.name).join(', ')}</dd></>}
+              {items.length > 0 && <><dt>{t('Has borrowed')}</dt><dd>{items.map(x => (x.qty > 1 ? `${x.name} × ${x.lent}` : x.name)).join(', ')}</dd></>}
             </dl>
             {p.notes && <p className="pre">{p.notes}</p>}
             {isOwner && !p.active && <div><button type="button" className="btn danger" onClick={() => void erase()}><UserX size={16} aria-hidden />{t('Erase personal details')}</button></div>}

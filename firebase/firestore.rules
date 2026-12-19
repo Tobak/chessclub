@@ -165,7 +165,8 @@ service cloud.firestore {
               && (!('groups' in d) || (d.groups is list && d.groups.size() <= 50)))
             || (name == 'items' && filled(d.name, 200) && d.qty is int && d.qty >= 0 && d.qty <= 100000
               && text(d.kind, 40) && text(d.condition, 40) && text(d.place, 200) && text(d.notes, 5000)
-              && idOrNull(d.lentTo) && idOrNull(d.entryId) && (!('size' in d) || text(d.size, 40)))
+              && idOrNull(d.lentTo) && idOrNull(d.entryId) && (!('size' in d) || text(d.size, 40))
+              && (!('loans' in d) || (d.loans is list && d.loans.size() <= 100)))
             || (name == 'events' && filled(d.title, 300) && day(d.date) && text(d.time, 5) && text(d.kind, 40)
               && text(d.place, 300) && text(d.notes, 5000) && d.open is bool && d.fee is int && d.fee >= 0
               && (!('people' in d) || (d.people is list && d.people.size() <= 500))

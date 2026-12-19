@@ -84,11 +84,17 @@ export interface Item extends Base {
   condition: string;
   boughtOn: string | null;
   entryId: string | null; // the expense it was bought with
-  lentTo: string | null;
+  lentTo: string | null; // before loans: the one member who had all of it. Read it with loansOf().
   lentOn: string | null;
+  loans?: Loan[]; // who has some of it, how many and since when
   notes: string;
   size?: string; // of a costume, uniform or harness
 }
+export interface Loan { to: string; qty: number; on: string }
+/** Who has some of it. An item saved before loans had one member with all of it. */
+export const loansOf = (x: Pick<Item, 'loans' | 'lentTo' | 'lentOn' | 'qty'>): Loan[] =>
+  x.loans ?? (x.lentTo ? [{ to: x.lentTo, qty: Math.max(1, x.qty), on: x.lentOn ?? '' }] : []);
+export const lentQty = (x: Pick<Item, 'loans' | 'lentTo' | 'lentOn' | 'qty'>) => loansOf(x).reduce((n, l) => n + l.qty, 0);
 export interface ClubEvent extends Base {
   title: string;
   kind: string;

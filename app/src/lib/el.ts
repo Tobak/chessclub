@@ -203,7 +203,7 @@ export const el = {
 
   // Equipment
   'New equipment': 'Νέος εξοπλισμός', 'Save equipment': 'Αποθήκευση εξοπλισμού', 'Equipment saved': 'Ο εξοπλισμός αποθηκεύτηκε', 'Equipment added': 'Ο εξοπλισμός προστέθηκε', 'What it is': 'Τι είναι', 'How many': 'Πόσα', 'Condition': 'Κατάσταση υλικού', 'Kind': 'Είδος',
-  'Where it is kept': 'Πού φυλάσσεται', 'Lent to': 'Δανεισμένο σε', 'Nobody': 'Κανέναν', 'Bought on': 'Αγοράστηκε στις', 'Cost': 'Κόστος', 'Name or place': 'Όνομα ή χώρος', 'Search equipment': 'Αναζήτηση εξοπλισμού', 'Any kind': 'Κάθε είδος',
+  'Where it is kept': 'Πού φυλάσσεται', 'Lent to': 'Δανεισμένο σε', 'Lend to a member': 'Δανεισμός σε μέλος', '{n} of {all} lent out': '{n} από {all} δανεισμένα', '{n} are lent out, more than the club has.': 'Δανεισμένα {n}, περισσότερα από όσα έχει ο σύλλογος.', 'Nobody': 'Κανέναν', 'Bought on': 'Αγοράστηκε στις', 'Cost': 'Κόστος', 'Name or place': 'Όνομα ή χώρος', 'Search equipment': 'Αναζήτηση εξοπλισμού', 'Any kind': 'Κάθε είδος',
   'Lent out': 'Δανεισμένα', 'Worn or broken': 'Φθαρμένα ή χαλασμένα', 'since {date}': 'από {date}', 'Record what it cost as an expense': 'Καταχώριση του κόστους ως έξοδο', 'Cost of all together ({currency})': 'Συνολικό κόστος ({currency})', 'What it cost stays in the ledger.': 'Το κόστος του μένει στο ταμείο.',
   'No equipment yet. Add boards, clocks and sets, with what they cost if you are buying them now.': 'Δεν υπάρχει εξοπλισμός ακόμη. Προσθέστε σκακιέρες, χρονόμετρα και πιόνια, με το κόστος τους αν τα αγοράζετε τώρα.',
 

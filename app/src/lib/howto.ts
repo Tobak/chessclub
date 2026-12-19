@@ -103,7 +103,7 @@ export const TOPICS: Topic[] = [
     intro: { el: 'Ό,τι έχει ο σύλλογος, από σκακιέρες ως στολές και όργανα: πού είναι και ποιος το έχει δανειστεί.', en: 'What the club owns, from boards to costumes and instruments: where it is and who has borrowed it.' },
     steps: [
       { el: 'Πατήστε [[New equipment]]. Με το [[Record what it cost as an expense]] η αγορά μπαίνει και στο ταμείο, με μια κίνηση.', en: 'Press [[New equipment]]. With [[Record what it cost as an expense]], the purchase goes into the ledger as well, in one step.' },
-      { el: 'Όταν δανείζετε κάτι, επιλέξτε το μέλος στο [[Lent to]] μέσα στο αντικείμενο. Εδώ φαίνεται σε ποιον είναι και από πότε.', en: 'When you lend something, choose the member under [[Lent to]] in the item. Here you see who has it and since when.' },
+      { el: 'Για να δανείσετε, ανοίξτε το αντικείμενο και πατήστε [[Lend to a member]]: επιλέξτε το μέλος και πόσα παίρνει. Μπορείτε να δανείσετε μέρος τους, σε περισσότερα μέλη, αλλά όχι περισσότερα από όσα έχει ο σύλλογος. Όταν επιστραφούν, αφαιρέστε τη γραμμή ή μειώστε τον αριθμό. Εδώ φαίνεται ποιος έχει πόσα και από πότε.', en: 'To lend, open the item and press [[Lend to a member]]: choose the member and how many they take. You can lend some of them, to several members, but not more than the club has. When they come back, remove the line or lower the number. Here you see who has how many, and since when.' },
       { el: 'Δείτε μόνο όσα είναι δανεισμένα ή φθαρμένα.', en: 'See only what is lent out, or worn or broken.' },
       { el: 'Με την [[Export]] παίρνετε την απογραφή σε αρχείο για Excel.', en: '[[Export]] saves the inventory as a file for Excel.' },
     ],
